@@ -37,6 +37,12 @@ Then simply run the program:
 ./simulation
 ```
 
+By default, each miner's block propagation time is 1000 ms. To run with a different propagation
+time, pass it in milliseconds:
+```
+./simulation 100
+```
+
 # Example results
 
 ## Impact of block propagation on centralization pressure

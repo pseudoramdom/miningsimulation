@@ -1,6 +1,9 @@
 #include <algorithm>
+#include <charconv>
+#include <cstdint>
 #include <iostream>
 #include <future>
+#include <string_view>
 
 #include "simulation.h"
 
@@ -9,6 +12,9 @@ static constexpr std::chrono::months SIM_DURATION{12};
 
 //! How many simulations to run in parallel.
 static constexpr int SIM_RUNS{16 * 2'048};
+
+//! Default time for a miner's block to reach all other miners.
+static constexpr std::chrono::milliseconds DEFAULT_BLOCK_PROPAGATION{1s};
 
 /** Statistics about a miner's revenue in function of the best chain. */
 struct MinerStats {
@@ -42,7 +48,7 @@ struct MinerStats {
 };
 
 /** Set the hashrate distribution for the simulation. Must add up to 1. */
-std::vector<Miner> SetupMiners()
+std::vector<Miner> SetupMiners(std::chrono::milliseconds block_propagation)
 {
     std::vector<Miner> miners;
 
@@ -51,18 +57,44 @@ std::vector<Miner> SetupMiners()
     // connected). According to historical data from https://www.dsn.kastel.kit.edu/bitcoin the vast
     // majority of blocks reach relevant nodes within a second nowadays, improved from close to 10
     // seconds a decade ago.
-    miners.emplace_back(0, 30, 1s); // Antpool & co. (Approximation)
-    miners.emplace_back(1, 29, 1s); // Foundry. (Approximation)
-    miners.emplace_back(2, 12, 1s); // ViaBTC. (Approximation)
-    miners.emplace_back(3, 11, 1s); // F2pool. (Approximation)
-    miners.emplace_back(4, 8, 1s); // Spider. (Approximation)
-    miners.emplace_back(5, 5, 1s); // Mara. (Approximation)
-    miners.emplace_back(6, 3, 1s); // Secpool. (Approximation)
+    miners.emplace_back(0, 30, block_propagation); // Antpool & co. (Approximation)
+    miners.emplace_back(1, 29, block_propagation); // Foundry. (Approximation)
+    miners.emplace_back(2, 12, block_propagation); // ViaBTC. (Approximation)
+    miners.emplace_back(3, 11, block_propagation); // F2pool. (Approximation)
+    miners.emplace_back(4, 8, block_propagation); // Spider. (Approximation)
+    miners.emplace_back(5, 5, block_propagation); // Mara. (Approximation)
+    miners.emplace_back(6, 3, block_propagation); // Secpool. (Approximation)
     // Some made-up small miners
-    miners.emplace_back(7, 1, 1s);
-    miners.emplace_back(8, 1, 1s);
+    miners.emplace_back(7, 1, block_propagation);
+    miners.emplace_back(8, 1, block_propagation);
 
     return miners;
+}
+
+void PrintUsage(const char* argv0)
+{
+    std::cerr << "Usage: " << argv0 << " [block-propagation-ms]" << std::endl;
+    std::cerr << "  block-propagation-ms must be a non-negative integer. Default: "
+              << DEFAULT_BLOCK_PROPAGATION.count() << " ms." << std::endl;
+}
+
+std::optional<std::chrono::milliseconds> ParseBlockPropagation(int argc, char* argv[])
+{
+    if (argc == 1) return DEFAULT_BLOCK_PROPAGATION;
+    if (argc != 2) return std::nullopt;
+
+    std::string_view arg{argv[1]};
+    if (arg.empty()) return std::nullopt;
+
+    uint64_t propagation_ms{0};
+    const auto [ptr, ec]{std::from_chars(arg.data(), arg.data() + arg.size(), propagation_ms)};
+    if (ec != std::errc{} || ptr != arg.data() + arg.size()) return std::nullopt;
+
+    if (propagation_ms > static_cast<uint64_t>(std::chrono::milliseconds::max().count())) {
+        return std::nullopt;
+    }
+
+    return std::chrono::milliseconds{static_cast<std::chrono::milliseconds::rep>(propagation_ms)};
 }
 
 /** Get the best chain known by any miner. */
@@ -193,13 +225,25 @@ std::vector<MinerStats> RunSimulation(std::chrono::milliseconds duration_time, s
 }
 
 /** Run the simulation SIM_RUNS times for SIM_DURATION with the network configuration defined in SetupMiners(). */
-int main()
+int main(int argc, char* argv[])
 {
-    const auto miners{SetupMiners()};
+    if (argc == 2 && (std::string_view{argv[1]} == "-h" || std::string_view{argv[1]} == "--help")) {
+        PrintUsage(argv[0]);
+        return 0;
+    }
+
+    const auto block_propagation{ParseBlockPropagation(argc, argv)};
+    if (!block_propagation.has_value()) {
+        PrintUsage(argv[0]);
+        return 1;
+    }
+
+    const auto miners{SetupMiners(block_propagation.value())};
     const auto thread_count{std::max(1u, std::thread::hardware_concurrency())};
     std::vector<MinerStats> stats_total(miners.size());
 
     std::cout << "Running " << SIM_RUNS << " simulations in parallel using " << thread_count << " threads." << std::endl;
+    std::cout << "Block propagation time: " << block_propagation.value().count() << " ms." << std::endl;
 
     // Run the simulation `SIM_RUNS` times by batches of `thread_count` parallel tasks. Record all stats
     // into `stats_total`.
