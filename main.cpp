@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <iostream>
 #include <future>
 
@@ -195,7 +196,7 @@ std::vector<MinerStats> RunSimulation(std::chrono::milliseconds duration_time, s
 int main()
 {
     const auto miners{SetupMiners()};
-    const auto thread_count{std::thread::hardware_concurrency()};
+    const auto thread_count{std::max(1u, std::thread::hardware_concurrency())};
     std::vector<MinerStats> stats_total(miners.size());
 
     std::cout << "Running " << SIM_RUNS << " simulations in parallel using " << thread_count << " threads." << std::endl;
@@ -205,7 +206,8 @@ int main()
     unsigned int remaining_tasks{SIM_RUNS};
     while (remaining_tasks > 0) {
         std::vector<std::future<std::vector<MinerStats>>> sim_futures;
-        for (int i{0}; i < std::min(thread_count, remaining_tasks); ++i) {
+        const auto batch_size{std::min(thread_count, remaining_tasks)};
+        for (unsigned int i{0}; i < batch_size; ++i) {
             sim_futures.emplace_back(std::async(std::launch::async, &RunSimulation, SIM_DURATION, miners));
         }
         for (auto& fut: sim_futures) {
@@ -215,7 +217,7 @@ int main()
                 stats_total[j] += stats[j];
             }
         }
-        remaining_tasks -= thread_count;
+        remaining_tasks -= batch_size;
         std::cout << '\r' << (SIM_RUNS - remaining_tasks) * 100 / SIM_RUNS << "% progress..";
     }
     std::cout << std::endl;
