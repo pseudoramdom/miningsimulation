@@ -1,12 +1,17 @@
 #include <algorithm>
 #include <cassert>
+#include <charconv>
 #include <chrono>
+#include <cstdint>
 #include <optional>
 #include <limits>
 #include <memory>
 #include <random>
 #include <ranges>
 #include <span>
+#include <string>
+#include <string_view>
+#include <vector>
 
 #include "xoroshiro128++.h"
 
@@ -18,6 +23,82 @@ static constexpr std::chrono::seconds BLOCK_INTERVAL{600};
 static constexpr uint64_t PERC_MULTIPLIER{std::numeric_limits<uint64_t>::max() / 100};
 //! Arrival time to use for unpublished blocks by a selfish miner.
 static constexpr std::chrono::milliseconds SELFISH_ARRIVAL{std::chrono::milliseconds::max()};
+//! Default time for a miner's block to reach all other miners.
+static constexpr std::chrono::milliseconds DEFAULT_BLOCK_PROPAGATION{1s};
+
+bool IsSpace(char c)
+{
+    return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v';
+}
+
+bool IsDigit(char c)
+{
+    return c >= '0' && c <= '9';
+}
+
+std::optional<std::vector<uint64_t>> ParseUnsignedIntegerList(std::string_view args)
+{
+    std::vector<uint64_t> values;
+    size_t pos{0};
+    bool expect_value{true};
+    while (pos < args.size()) {
+        while (pos < args.size() && IsSpace(args[pos])) ++pos;
+        if (pos == args.size()) break;
+
+        const size_t start{pos};
+        while (pos < args.size() && IsDigit(args[pos])) ++pos;
+        if (start == pos) return std::nullopt;
+
+        uint64_t propagation_ms{0};
+        std::string_view arg{args.data() + start, pos - start};
+        const auto [ptr, ec]{std::from_chars(arg.data(), arg.data() + arg.size(), propagation_ms)};
+        if (ec != std::errc{} || ptr != arg.data() + arg.size()) return std::nullopt;
+
+        values.emplace_back(propagation_ms);
+        expect_value = false;
+
+        while (pos < args.size() && IsSpace(args[pos])) ++pos;
+        if (pos == args.size()) break;
+        if (args[pos] != ',') return std::nullopt;
+        ++pos;
+        expect_value = true;
+    }
+
+    if (values.empty() || expect_value) return std::nullopt;
+    return values;
+}
+
+std::optional<std::vector<std::chrono::milliseconds>> ParseBlockPropagationList(std::string_view args)
+{
+    const auto parsed_values{ParseUnsignedIntegerList(args)};
+    if (!parsed_values.has_value()) return std::nullopt;
+
+    std::vector<std::chrono::milliseconds> block_propagations;
+    for (const auto propagation_ms: parsed_values.value()) {
+        if (propagation_ms > static_cast<uint64_t>(std::chrono::milliseconds::max().count())) {
+            return std::nullopt;
+        }
+        block_propagations.emplace_back(static_cast<std::chrono::milliseconds::rep>(propagation_ms));
+    }
+    return block_propagations;
+}
+
+std::string JoinArgs(int argc, char* argv[], int first_arg = 1)
+{
+    std::string args;
+    for (int i{first_arg}; i < argc; ++i) {
+        if (i > first_arg) args.push_back(' ');
+        args += argv[i];
+    }
+    return args;
+}
+
+std::optional<std::vector<std::chrono::milliseconds>> ParseBlockPropagations(int argc, char* argv[])
+{
+    if (argc == 1) return std::vector{DEFAULT_BLOCK_PROPAGATION};
+
+    return ParseBlockPropagationList(JoinArgs(argc, argv));
+}
 
 struct Block {
     //! Which miner created this block.
@@ -53,9 +134,11 @@ struct Miner {
     int stale_blocks;
     //! Whether this miner follows a (worst case) selfish mining strategy as described in section 3.2 of https://arxiv.org/pdf/1311.0243.
     bool is_selfish;
+    //! Whether a selfish miner is in the 0' state: a one-block public tie where it mines on its own branch.
+    bool selfish_race;
 
     explicit Miner(unsigned id_, uint64_t perc_, std::chrono::milliseconds prop, bool selfish = false)
-        : id{id_}, perc{perc_}, propagation{prop}, chain{{Block::Genesis()}}, stale_blocks{0}, is_selfish{selfish}
+        : id{id_}, perc{perc_}, propagation{prop}, chain{{Block::Genesis()}}, stale_blocks{0}, is_selfish{selfish}, selfish_race{false}
     {}
 
     /** Add a block found at the given block time to this miner's local chain. */
@@ -63,12 +146,12 @@ struct Miner {
         if (is_selfish) {
             // A selfish miner always mines on top of its private chain, except in the case of a 1-block
             // race whereby if he wins the race he'll publish both blocks.
-            const bool is_race{SelfishBlocks() == 1 && best_chain_size == chain.size()};
-            if (is_race) {
-                chain.back().arrival = block_time + propagation;
+            if (selfish_race && best_chain_size == chain.size()) {
                 chain.emplace_back(id, block_time + propagation);
+                selfish_race = false;
             } else {
                 chain.emplace_back(id, SELFISH_ARRIVAL);
+                selfish_race = false;
             }
         } else {
             chain.emplace_back(id, block_time + propagation);
@@ -124,6 +207,7 @@ struct Miner {
     void MaybeReorg(std::span<const Block> best_chain) {
         // Of course we assume all blocks are at the same difficulty.
         if (best_chain.size() <= chain.size()) return;
+        selfish_race = false;
 
         // Find the point of agreement between the two chains.
         for (size_t i{chain.size()}; i > 0; --i) {
@@ -159,8 +243,10 @@ struct Miner {
         // If they are catching up, reveal as many blocks as they have just found.
         const size_t selfish_count{SelfishBlocks()};
         const size_t current_lead{chain.size() - best_chain.size()};
+        if (selfish_count > 0) selfish_race = false;
         if (selfish_count > current_lead) {
             size_t reveal_count{selfish_count - current_lead};
+            const bool creates_race{selfish_count == 1 && current_lead == 0};
             // Special case: if we had a significant lead and they are almost caught up reveal everything
             // now to avoid a race.
             if (selfish_count > 1 && current_lead == 1) {
@@ -170,6 +256,7 @@ struct Miner {
             for (size_t i{0}; i < reveal_count; ++i) {
                 chain.at(chain.size() - selfish_count + i).arrival = cur_time + propagation;
             }
+            if (creates_race) selfish_race = true;
         }
     }
 

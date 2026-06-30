@@ -1,0 +1,1104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mining Simulation</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f6f7;
+      --surface: #ffffff;
+      --surface-2: #edf1f2;
+      --line: #cfd8dc;
+      --line-strong: #9aa9af;
+      --text: #1c2529;
+      --muted: #5c6c72;
+      --accent: #137a63;
+      --accent-strong: #0f604f;
+      --danger: #b33a3a;
+      --warning: #9a6500;
+      --shadow: 0 10px 28px rgba(29, 39, 43, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 14px;
+    }
+
+    header {
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 0 24px;
+      background: #172126;
+      color: #f8fbfb;
+      border-bottom: 1px solid #0f171a;
+    }
+
+    h1, h2 {
+      margin: 0;
+      letter-spacing: 0;
+    }
+
+    h1 {
+      font-size: 18px;
+      font-weight: 680;
+    }
+
+    h2 {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    button, input, select, textarea {
+      font: inherit;
+    }
+
+    button {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 8px;
+      min-height: 34px;
+      padding: 0 12px;
+      cursor: pointer;
+    }
+
+    button:hover:not(:disabled) {
+      border-color: var(--line-strong);
+      background: #f9fbfb;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    .primary {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: white;
+      font-weight: 700;
+    }
+
+    .primary:hover:not(:disabled) {
+      background: var(--accent-strong);
+      border-color: var(--accent-strong);
+    }
+
+    .icon-button {
+      width: 34px;
+      padding: 0;
+      display: inline-grid;
+      place-items: center;
+      font-weight: 700;
+    }
+
+    .status-pill {
+      min-width: 180px;
+      max-width: 42vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-align: right;
+      color: #c9d7d9;
+      font-size: 13px;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
+      min-height: calc(100vh - 64px);
+    }
+
+    aside {
+      border-right: 1px solid var(--line);
+      background: #fbfcfc;
+      padding: 16px;
+      overflow: auto;
+    }
+
+    .workspace {
+      min-width: 0;
+      padding: 16px;
+      display: grid;
+      grid-template-rows: auto minmax(320px, 44vh) auto auto minmax(220px, 1fr);
+      gap: 14px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    aside .panel + .panel {
+      margin-top: 14px;
+    }
+
+    .panel-head {
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .panel-body {
+      padding: 12px;
+    }
+
+    .field {
+      display: grid;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .field:last-child {
+      margin-bottom: 0;
+    }
+
+    label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    input[type="number"], input[type="text"], select {
+      width: 100%;
+      min-height: 36px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: white;
+      color: var(--text);
+      padding: 0 10px;
+    }
+
+    input:focus, select:focus {
+      outline: 2px solid rgba(19, 122, 99, 0.24);
+      border-color: var(--accent);
+    }
+
+    .miner-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .miner-row {
+      display: grid;
+      grid-template-columns: minmax(120px, 1fr) 86px 34px;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .miner-name-field {
+      min-width: 0;
+      position: relative;
+    }
+
+    .miner-name-input {
+      padding-right: 48px;
+    }
+
+    .miner-name-text {
+      display: inline-block;
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .top-badge {
+      display: none;
+      border: 1px solid #c89734;
+      color: #7b5200;
+      background: #fff7dc;
+      border-radius: 999px;
+      padding: 2px 7px;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .miner-name-field .top-badge {
+      position: absolute;
+      top: 50%;
+      right: 8px;
+      transform: translateY(-50%);
+      pointer-events: none;
+    }
+
+    .miner-row.is-top .top-badge {
+      display: inline-block;
+    }
+
+    .total-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .total-line strong {
+      color: var(--text);
+      font-size: 15px;
+    }
+
+    .total-line.invalid strong {
+      color: var(--danger);
+    }
+
+    .toggle {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 36px;
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 650;
+      text-transform: none;
+      margin-top: 12px;
+    }
+
+    .toggle input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .toolbar-left {
+      display: flex;
+      align-items: end;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .toolbar .field {
+      width: min(280px, 100%);
+      margin: 0;
+    }
+
+    .chart-panel {
+      min-height: 0;
+      display: grid;
+      grid-template-rows: minmax(0, 1fr);
+      padding: 12px;
+    }
+
+    .chart-frame {
+      min-height: 300px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: linear-gradient(180deg, #ffffff 0%, #f8faf9 100%);
+      overflow: hidden;
+      position: relative;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(220px, 0.6fr);
+      gap: 14px;
+    }
+
+    .output {
+      min-height: 68px;
+      display: grid;
+      align-content: center;
+      gap: 6px;
+      padding: 12px;
+    }
+
+    .output-label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    code {
+      display: block;
+      overflow-x: auto;
+      white-space: nowrap;
+      color: #203034;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .stat-line {
+      color: var(--muted);
+      font-weight: 650;
+    }
+
+    .table-wrap {
+      min-height: 0;
+      overflow: auto;
+    }
+
+    .pivot-wrap {
+      overflow: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-variant-numeric: tabular-nums;
+    }
+
+    th, td {
+      border-bottom: 1px solid var(--line);
+      padding: 9px 10px;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    th:first-child, td:first-child,
+    th:nth-child(2), td:nth-child(2) {
+      text-align: left;
+    }
+
+    .pivot-table th:first-child,
+    .pivot-table td:first-child {
+      text-align: left;
+      min-width: 170px;
+    }
+
+    .pivot-table th:nth-child(2),
+    .pivot-table td:nth-child(2) {
+      text-align: right;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: #f7faf9;
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+    }
+
+    tbody tr:hover {
+      background: #f7faf9;
+    }
+
+    .strategy {
+      display: inline-flex;
+      align-items: center;
+      min-height: 24px;
+      border-radius: 999px;
+      padding: 0 8px;
+      background: #e8f4ef;
+      color: #0e624f;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .strategy.honest {
+      background: #eef1f2;
+      color: #55666d;
+    }
+
+    .error {
+      color: var(--danger);
+      font-weight: 700;
+    }
+
+    @media (max-width: 860px) {
+      header {
+        padding: 0 14px;
+      }
+
+      .app {
+        grid-template-columns: 1fr;
+      }
+
+      aside {
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .workspace {
+        grid-template-rows: auto 360px auto auto minmax(220px, 1fr);
+      }
+
+      .meta-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Mining Simulation</h1>
+    <div class="status-pill" id="status">Idle</div>
+  </header>
+
+  <main class="app">
+    <aside>
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Miners</h2>
+          <button class="icon-button" id="addMiner" title="Add miner" aria-label="Add miner">+</button>
+        </div>
+        <div class="panel-body">
+          <div class="miner-list" id="minerList"></div>
+          <div class="total-line" id="totalLine">
+            <span>Network total</span>
+            <strong id="totalHashrate">100%</strong>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="selfishTop" checked>
+            <span>Top miner selfish</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Run</h2>
+        </div>
+        <div class="panel-body">
+          <div class="field">
+            <label for="propagations">Propagation ms</label>
+            <input type="text" id="propagations" value="100, 500, 1000, 10000">
+          </div>
+          <div class="field">
+            <label for="runs">Runs</label>
+            <input type="number" id="runs" min="1" max="100000" step="1" value="512">
+          </div>
+          <div class="field">
+            <label for="durationDays">Duration days</label>
+            <input type="number" id="durationDays" min="1" max="3650" step="1" value="365">
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <section class="workspace">
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <div class="field">
+            <label for="metric">Metric</label>
+            <select id="metric">
+              <option value="stale_per_accepted_pct">Stale per accepted block (%)</option>
+              <option value="stale_fraction_pct">Stale share of mined blocks (%)</option>
+              <option value="block_share_pct">Accepted block share (%)</option>
+            </select>
+          </div>
+        </div>
+        <button class="primary" id="runButton">Run simulation</button>
+      </div>
+
+      <section class="panel chart-panel">
+        <div class="chart-frame">
+          <canvas id="chart"></canvas>
+        </div>
+      </section>
+
+      <section class="meta-grid">
+        <div class="panel output">
+          <div class="output-label">Command</div>
+          <code id="commandPreview"></code>
+        </div>
+        <div class="panel output">
+          <div class="output-label">Result</div>
+          <div class="stat-line" id="resultSummary">No run yet</div>
+        </div>
+      </section>
+
+      <section class="panel pivot-wrap">
+        <div class="panel-head">
+          <h2>Stale / Accepted By Propagation</h2>
+        </div>
+        <div class="table-wrap">
+          <table class="pivot-table">
+            <thead id="pivotHead">
+              <tr>
+                <th>Miner</th>
+                <th>Hashrate</th>
+              </tr>
+            </thead>
+            <tbody id="pivotBody">
+              <tr>
+                <td colspan="2" style="text-align: left; color: var(--muted);">No results</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Propagation</th>
+              <th>Miner</th>
+              <th>Hashrate</th>
+              <th>Accepted blocks</th>
+              <th>Block share</th>
+              <th>Stale blocks</th>
+              <th>Stale / accepted</th>
+              <th>Stale share</th>
+              <th>Strategy</th>
+            </tr>
+          </thead>
+          <tbody id="resultsBody">
+            <tr>
+              <td colspan="9" style="text-align: left; color: var(--muted);">No results</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      miners: [40, 19, 12, 11, 8, 5, 3, 1, 1],
+      names: ["Antpool", "Foundry", "ViaBTC", "F2Pool", "SpiderPool", "MARA", "SECPOOL", "Miner 7", "Miner 8"],
+      result: null,
+      resultNames: [],
+    };
+
+    const colors = [
+      "#1f77b4", "#d95f02", "#1b9e77", "#7570b3", "#e7298a", "#66a61e",
+      "#a6761d", "#666666", "#e6ab02", "#17becf", "#b33a3a", "#4b8f29",
+    ];
+
+    const minerList = document.getElementById("minerList");
+    const totalLine = document.getElementById("totalLine");
+    const totalHashrate = document.getElementById("totalHashrate");
+    const selfishTop = document.getElementById("selfishTop");
+    const propagationsInput = document.getElementById("propagations");
+    const runsInput = document.getElementById("runs");
+    const durationDaysInput = document.getElementById("durationDays");
+    const metricSelect = document.getElementById("metric");
+    const runButton = document.getElementById("runButton");
+    const status = document.getElementById("status");
+    const commandPreview = document.getElementById("commandPreview");
+    const resultSummary = document.getElementById("resultSummary");
+    const pivotHead = document.getElementById("pivotHead");
+    const pivotBody = document.getElementById("pivotBody");
+    const resultsBody = document.getElementById("resultsBody");
+    const chart = document.getElementById("chart");
+    const ctx = chart.getContext("2d");
+
+    function clampInteger(value, fallback) {
+      const parsed = Number.parseInt(value, 10);
+      return Number.isFinite(parsed) ? parsed : fallback;
+    }
+
+    function topMinerIndex() {
+      let top = 0;
+      for (let i = 1; i < state.miners.length; i++) {
+        if (state.miners[i] > state.miners[top]) top = i;
+      }
+      return top;
+    }
+
+    function minerName(index, names = state.names) {
+      const value = names[index] || "";
+      const trimmed = value.trim();
+      return trimmed || `Miner ${index}`;
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function renderMiners() {
+      minerList.innerHTML = "";
+      state.miners.forEach((hashrate, index) => {
+        const row = document.createElement("div");
+        row.className = "miner-row";
+        row.dataset.index = String(index);
+
+        const name = document.createElement("div");
+        name.className = "miner-name-field";
+
+        const nameInput = document.createElement("input");
+        nameInput.type = "text";
+        nameInput.className = "miner-name-input";
+        nameInput.value = minerName(index);
+        nameInput.ariaLabel = `Miner ${index} name`;
+        nameInput.addEventListener("input", () => {
+          state.names[index] = nameInput.value;
+          updateUi();
+        });
+
+        const topBadge = document.createElement("span");
+        topBadge.className = "top-badge";
+        topBadge.textContent = "Top";
+        name.append(nameInput, topBadge);
+
+        const input = document.createElement("input");
+        input.type = "number";
+        input.min = "1";
+        input.max = "100";
+        input.step = "1";
+        input.value = String(hashrate);
+        input.ariaLabel = `Miner ${index} hashrate`;
+        input.addEventListener("input", () => {
+          state.miners[index] = clampInteger(input.value, 0);
+          updateUi();
+        });
+
+        const remove = document.createElement("button");
+        remove.className = "icon-button";
+        remove.textContent = "x";
+        remove.title = `Remove miner ${index}`;
+        remove.ariaLabel = `Remove miner ${index}`;
+        remove.disabled = state.miners.length <= 1;
+        remove.addEventListener("click", () => removeMiner(index));
+
+        row.append(name, input, remove);
+        minerList.append(row);
+      });
+      updateUi();
+    }
+
+    function updateTopMarkers() {
+      const top = topMinerIndex();
+      document.querySelectorAll(".miner-row").forEach((row) => {
+        row.classList.toggle("is-top", Number(row.dataset.index) === top);
+      });
+    }
+
+    function addMiner() {
+      const top = topMinerIndex();
+      if (state.miners[top] > 1) state.miners[top] -= 1;
+      state.miners.push(1);
+      state.names.push(`Miner ${state.miners.length - 1}`);
+      renderMiners();
+    }
+
+    function removeMiner(index) {
+      if (state.miners.length <= 1) return;
+      const removed = state.miners[index];
+      state.miners.splice(index, 1);
+      state.names.splice(index, 1);
+      state.miners[topMinerIndex()] += removed;
+      renderMiners();
+    }
+
+    function parseList(value, minimum, maximum) {
+      const parts = value.split(",").map((part) => part.trim()).filter(Boolean);
+      if (parts.length === 0) return null;
+      const numbers = parts.map((part) => {
+        if (!/^\d+$/.test(part)) return null;
+        const parsed = Number.parseInt(part, 10);
+        if (parsed < minimum || parsed > maximum) return null;
+        return parsed;
+      });
+      return numbers.includes(null) ? null : numbers;
+    }
+
+    function currentPayload() {
+      return {
+        miners: state.miners.map((value) => clampInteger(value, 0)),
+        propagations: parseList(propagationsInput.value, 0, 3600000) || [],
+        runs: clampInteger(runsInput.value, 512),
+        durationDays: clampInteger(durationDaysInput.value, 365),
+        selfishTop: selfishTop.checked,
+      };
+    }
+
+    function commandFromPayload(payload) {
+      const selfish = payload.selfishTop ? String(topMinerIndex()) : "none";
+      return [
+        "./simulation", "--json",
+        "--runs", payload.runs,
+        "--duration-days", payload.durationDays,
+        "--miners", payload.miners.join(","),
+        "--selfish-miner", selfish,
+        "--propagation-ms", payload.propagations.join(","),
+      ].join(" ");
+    }
+
+    function validatePayload(payload) {
+      const total = payload.miners.reduce((sum, value) => sum + value, 0);
+      if (total !== 100) return "Miner total must be 100%";
+      if (payload.miners.some((value) => value < 1 || value > 100)) return "Miner hashrates must be 1-100";
+      if (payload.propagations.length === 0) return "Propagation list is invalid";
+      if (payload.runs < 1 || payload.runs > 100000) return "Runs must be 1-100000";
+      if (payload.durationDays < 1 || payload.durationDays > 3650) return "Duration must be 1-3650 days";
+      return "";
+    }
+
+    function updateUi() {
+      const payload = currentPayload();
+      const total = payload.miners.reduce((sum, value) => sum + value, 0);
+      const error = validatePayload(payload);
+      totalHashrate.textContent = `${total}%`;
+      totalLine.classList.toggle("invalid", total !== 100);
+      runButton.disabled = Boolean(error);
+      if (error) {
+        status.textContent = error;
+        status.classList.add("error");
+      } else {
+        status.classList.remove("error");
+        if (status.textContent !== "Running") {
+          status.textContent = state.result ? "Complete" : "Idle";
+        }
+      }
+      commandPreview.textContent = commandFromPayload(payload);
+      updateTopMarkers();
+      if (state.result) {
+        renderTable(state.result);
+        renderPivotTable(state.result);
+      }
+      drawChart();
+    }
+
+    function formatNumber(value, digits = 2) {
+      if (!Number.isFinite(value)) return "0";
+      return value.toLocaleString(undefined, { maximumFractionDigits: digits });
+    }
+
+    function metricLabel(metric) {
+      if (metric === "stale_fraction_pct") return "Stale share (%)";
+      if (metric === "block_share_pct") return "Accepted block share (%)";
+      return "Stale / accepted (%)";
+    }
+
+    function flattenRows(result) {
+      if (!result || !Array.isArray(result.scenarios)) return [];
+      return result.scenarios.flatMap((scenario) => {
+        return scenario.miners.map((miner) => ({ scenario, miner }));
+      });
+    }
+
+    function resultMinerCount() {
+      if (!state.result || !Array.isArray(state.result.scenarios) || state.result.scenarios.length === 0) return state.names.length;
+      return state.result.scenarios[0].miners.length;
+    }
+
+    function resultName(minerId) {
+      const names = state.names.length === resultMinerCount()
+        ? state.names
+        : (state.resultNames.length ? state.resultNames : state.names);
+      return minerName(minerId, names);
+    }
+
+    function renderTable(result) {
+      const rows = flattenRows(result);
+      if (rows.length === 0) {
+        resultsBody.innerHTML = `<tr><td colspan="9" style="text-align: left; color: var(--muted);">No results</td></tr>`;
+        return;
+      }
+      resultsBody.innerHTML = rows.map(({ scenario, miner }) => {
+        const strategy = miner.selfish ? "Selfish" : "Honest";
+        const strategyClass = miner.selfish ? "strategy" : "strategy honest";
+        const name = escapeHtml(resultName(miner.id));
+        return `
+          <tr>
+            <td>${scenario.propagation_ms} ms</td>
+            <td><span class="miner-name-text">${name}</span></td>
+            <td>${miner.hashrate}%</td>
+            <td>${formatNumber(miner.accepted_blocks, 2)}</td>
+            <td>${formatNumber(miner.block_share_pct, 3)}%</td>
+            <td>${formatNumber(miner.stale_blocks, 2)}</td>
+            <td>${formatNumber(miner.stale_per_accepted_pct, 3)}%</td>
+            <td>${formatNumber(miner.stale_fraction_pct, 3)}%</td>
+            <td><span class="${strategyClass}">${strategy}</span></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderPivotTable(result) {
+      if (!result || !Array.isArray(result.scenarios) || result.scenarios.length === 0) {
+        pivotHead.innerHTML = `<tr><th>Miner</th><th>Hashrate</th></tr>`;
+        pivotBody.innerHTML = `<tr><td colspan="2" style="text-align: left; color: var(--muted);">No results</td></tr>`;
+        return;
+      }
+
+      const scenarios = [...result.scenarios].sort((a, b) => a.propagation_ms - b.propagation_ms);
+      const minerCount = scenarios[0].miners.length;
+      pivotHead.innerHTML = `
+        <tr>
+          <th>Miner</th>
+          <th>Hashrate</th>
+          ${scenarios.map((scenario) => `<th>${scenario.propagation_ms} ms</th>`).join("")}
+        </tr>
+      `;
+
+      pivotBody.innerHTML = Array.from({ length: minerCount }, (_, minerId) => {
+        const first = scenarios[0].miners[minerId];
+        const strategy = first.selfish ? " <span class=\"strategy\">Selfish</span>" : "";
+        const values = scenarios.map((scenario) => {
+          const miner = scenario.miners[minerId];
+          return `<td>${formatNumber(miner.stale_per_accepted_pct, 3)}%</td>`;
+        }).join("");
+        return `
+          <tr>
+            <td><span class="miner-name-text">${escapeHtml(resultName(minerId))}</span>${strategy}</td>
+            <td>${first.hashrate}%</td>
+            ${values}
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function summarize(result) {
+      if (!result) {
+        resultSummary.textContent = "No run yet";
+        return;
+      }
+      const seconds = result.elapsed_ms / 1000;
+      resultSummary.textContent = `${result.scenarios.length} scenarios, ${result.runs.toLocaleString()} runs, ${formatNumber(seconds, 2)}s`;
+    }
+
+    function chartData(result, metric) {
+      if (!result || !Array.isArray(result.scenarios) || result.scenarios.length === 0) return [];
+      const scenarios = [...result.scenarios].sort((a, b) => a.propagation_ms - b.propagation_ms);
+      const minerCount = scenarios[0].miners.length;
+      return Array.from({ length: minerCount }, (_, minerId) => {
+        const label = resultName(minerId);
+        return {
+          minerId,
+          label,
+          hashrate: scenarios[0].miners[minerId].hashrate,
+          selfish: scenarios[0].miners[minerId].selfish,
+          points: scenarios.map((scenario) => ({
+            x: scenario.propagation_ms,
+            y: scenario.miners[minerId][metric],
+          })),
+        };
+      });
+    }
+
+    function drawEmptyChart(width, height, message) {
+      ctx.clearRect(0, 0, width, height);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, width, height);
+      ctx.fillStyle = "#5c6c72";
+      ctx.font = "14px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(message, width / 2, height / 2);
+    }
+
+    function drawChart() {
+      const rect = chart.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const width = Math.max(320, Math.floor(rect.width * dpr));
+      const height = Math.max(240, Math.floor(rect.height * dpr));
+      if (chart.width !== width || chart.height !== height) {
+        chart.width = width;
+        chart.height = height;
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const cssWidth = width / dpr;
+      const cssHeight = height / dpr;
+
+      const metric = metricSelect.value;
+      const series = chartData(state.result, metric);
+      if (series.length === 0) {
+        drawEmptyChart(cssWidth, cssHeight, "Run a simulation to plot propagation against stale rate");
+        return;
+      }
+
+      ctx.clearRect(0, 0, cssWidth, cssHeight);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, cssWidth, cssHeight);
+
+      const margin = { top: 34, right: 24, bottom: 48, left: 64 };
+      const plotWidth = cssWidth - margin.left - margin.right;
+      const plotHeight = cssHeight - margin.top - margin.bottom;
+      const allPoints = series.flatMap((line) => line.points);
+      const xValues = allPoints.map((point) => point.x);
+      const yValues = allPoints.map((point) => point.y);
+      const minX = Math.min(...xValues);
+      const maxX = Math.max(...xValues);
+      const rawMaxY = Math.max(1, ...yValues);
+      const maxY = Math.ceil(rawMaxY / 10) * 10;
+
+      const xScale = (x) => {
+        if (minX === maxX) return margin.left + plotWidth / 2;
+        return margin.left + ((x - minX) / (maxX - minX)) * plotWidth;
+      };
+      const yScale = (y) => margin.top + plotHeight - (y / maxY) * plotHeight;
+
+      ctx.strokeStyle = "#e0e7e9";
+      ctx.lineWidth = 1;
+      ctx.fillStyle = "#5c6c72";
+      ctx.font = "12px system-ui, sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+
+      for (let i = 0; i <= 5; i++) {
+        const yValue = (maxY / 5) * i;
+        const y = yScale(yValue);
+        ctx.beginPath();
+        ctx.moveTo(margin.left, y);
+        ctx.lineTo(margin.left + plotWidth, y);
+        ctx.stroke();
+        ctx.fillText(`${formatNumber(yValue, 0)}%`, margin.left - 9, y);
+      }
+
+      ctx.strokeStyle = "#9aa9af";
+      ctx.beginPath();
+      ctx.moveTo(margin.left, margin.top);
+      ctx.lineTo(margin.left, margin.top + plotHeight);
+      ctx.lineTo(margin.left + plotWidth, margin.top + plotHeight);
+      ctx.stroke();
+
+      const xTicks = [...new Set(xValues)].sort((a, b) => a - b);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      xTicks.forEach((tick) => {
+        const x = xScale(tick);
+        ctx.strokeStyle = "#e0e7e9";
+        ctx.beginPath();
+        ctx.moveTo(x, margin.top);
+        ctx.lineTo(x, margin.top + plotHeight);
+        ctx.stroke();
+        ctx.fillStyle = "#5c6c72";
+        ctx.fillText(String(tick), x, margin.top + plotHeight + 10);
+      });
+
+      ctx.fillStyle = "#1c2529";
+      ctx.font = "13px system-ui, sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText(metricLabel(metric), margin.left, 20);
+      ctx.textAlign = "center";
+      ctx.fillText("Propagation time (ms)", margin.left + plotWidth / 2, cssHeight - 12);
+
+      series.forEach((line, index) => {
+        const color = colors[index % colors.length];
+        ctx.strokeStyle = color;
+        ctx.lineWidth = line.selfish ? 3 : 2;
+        ctx.beginPath();
+        line.points.forEach((point, pointIndex) => {
+          const x = xScale(point.x);
+          const y = yScale(point.y);
+          if (pointIndex === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        ctx.fillStyle = color;
+        line.points.forEach((point) => {
+          ctx.beginPath();
+          ctx.arc(xScale(point.x), yScale(point.y), line.selfish ? 4 : 3, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      });
+
+      const legendY = margin.top + 4;
+      let legendX = margin.left + 8;
+      ctx.font = "12px system-ui, sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      series.forEach((line, index) => {
+        const label = `${line.label} ${line.hashrate}%${line.selfish ? " selfish" : ""}`;
+        const width = ctx.measureText(label).width + 30;
+        if (legendX + width > cssWidth - margin.right) return;
+        ctx.fillStyle = colors[index % colors.length];
+        ctx.fillRect(legendX, legendY - 5, 12, 10);
+        ctx.fillStyle = "#34454b";
+        ctx.fillText(label, legendX + 17, legendY);
+        legendX += width;
+      });
+    }
+
+    async function runSimulation() {
+      const payload = currentPayload();
+      const error = validatePayload(payload);
+      if (error) {
+        status.textContent = error;
+        status.classList.add("error");
+        return;
+      }
+
+      runButton.disabled = true;
+      status.classList.remove("error");
+      status.textContent = "Running";
+      resultSummary.textContent = "Running simulation";
+
+      try {
+        const response = await fetch("/api/run", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Simulation failed");
+
+        state.result = data;
+        state.resultNames = state.names.map((name, index) => minerName(index));
+        commandPreview.textContent = data.command || commandFromPayload(payload);
+        status.textContent = "Complete";
+        summarize(data);
+        renderTable(data);
+        renderPivotTable(data);
+        drawChart();
+      } catch (err) {
+        status.textContent = err.message;
+        status.classList.add("error");
+        resultSummary.textContent = "Run failed";
+      } finally {
+        runButton.disabled = Boolean(validatePayload(currentPayload()));
+      }
+    }
+
+    document.getElementById("addMiner").addEventListener("click", addMiner);
+    runButton.addEventListener("click", runSimulation);
+    selfishTop.addEventListener("change", updateUi);
+    propagationsInput.addEventListener("input", updateUi);
+    runsInput.addEventListener("input", updateUi);
+    durationDaysInput.addEventListener("input", updateUi);
+    metricSelect.addEventListener("change", drawChart);
+    window.addEventListener("resize", drawChart);
+
+    renderMiners();
+    renderTable(null);
+    renderPivotTable(null);
+    drawChart();
+  </script>
+</body>
+</html>

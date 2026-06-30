@@ -1,12 +1,73 @@
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <concepts>
 #include <iomanip>
+#include <initializer_list>
 #include <iostream>
 #include <map>
 #include <ranges>
 
 #include "simulation.h"
+
+void AssertBlockPropagations(std::optional<std::vector<std::chrono::milliseconds>> parsed,
+                             std::initializer_list<std::chrono::milliseconds> expected)
+{
+    assert(parsed.has_value());
+    assert(parsed->size() == expected.size());
+
+    size_t index{0};
+    for (const auto value: expected) {
+        assert(parsed->at(index) == value);
+        ++index;
+    }
+}
+
+void AssertUnsignedIntegers(std::optional<std::vector<uint64_t>> parsed,
+                            std::initializer_list<uint64_t> expected)
+{
+    assert(parsed.has_value());
+    assert(parsed->size() == expected.size());
+
+    size_t index{0};
+    for (const auto value: expected) {
+        assert(parsed->at(index) == value);
+        ++index;
+    }
+}
+
+void TestBlockPropagationParsing()
+{
+    AssertUnsignedIntegers(ParseUnsignedIntegerList("20,25,30,33,35,40,45,50"), {20, 25, 30, 33, 35, 40, 45, 50});
+    AssertUnsignedIntegers(ParseUnsignedIntegerList("20, 25, 30, 33, 35, 40, 45, 50"), {20, 25, 30, 33, 35, 40, 45, 50});
+
+    AssertBlockPropagations(ParseBlockPropagationList("100"), {100ms});
+    AssertBlockPropagations(ParseBlockPropagationList("100,500,1000,10000"), {100ms, 500ms, 1000ms, 10000ms});
+    AssertBlockPropagations(ParseBlockPropagationList("100, 500, 1000, 10000"), {100ms, 500ms, 1000ms, 10000ms});
+    AssertBlockPropagations(ParseBlockPropagationList(" 100 , 500 , 1000 , 10000 "), {100ms, 500ms, 1000ms, 10000ms});
+
+    char argv0[]{"simulation"};
+    char argv1[]{"100,"};
+    char argv2[]{"500,"};
+    char argv3[]{"1000,"};
+    char argv4[]{"10000"};
+    char* split_args[]{argv0, argv1, argv2, argv3, argv4};
+    AssertBlockPropagations(ParseBlockPropagations(5, split_args), {100ms, 500ms, 1000ms, 10000ms});
+
+    char* default_args[]{argv0};
+    AssertBlockPropagations(ParseBlockPropagations(1, default_args), {DEFAULT_BLOCK_PROPAGATION});
+
+    assert(!ParseBlockPropagationList("").has_value());
+    assert(!ParseBlockPropagationList(",100").has_value());
+    assert(!ParseBlockPropagationList("100,").has_value());
+    assert(!ParseBlockPropagationList("100, ").has_value());
+    assert(!ParseBlockPropagationList("100,,500").has_value());
+    assert(!ParseBlockPropagationList("100 500").has_value());
+    assert(!ParseBlockPropagationList("-1").has_value());
+    assert(!ParseBlockPropagationList("100ms").has_value());
+
+    std::cout << "Block propagation parsing tests passed." << std::endl;
+}
 
 // Analyze a sample of the distribution of blocks found per miners, to check we are indistinguishable from
 // the expected distribution. Here we generate a 100 millions blocks with a 100 miners each with 1% of the
@@ -235,14 +296,15 @@ void TestSelfishStrategy()
     assert(selfish_miner.chain == expected_chain);
 
     /** Case (b), was two branches of length 1, pool finds a block. */
-    // Set the chain of the selfish miner accordingly to a 4 blocks best chain and its 1-block fork on top.
-    selfish_miner.chain = {Block::Genesis(), Block(OTHERS_ID, 600s), Block(SM_ID, 600s*2), Block(OTHERS_ID, 600s*3), Block(SM_ID, SELFISH_ARRIVAL)};
+    // Set the chain of the selfish miner accordingly to a 4 blocks best chain and its revealed 1-block fork on top.
+    selfish_miner.chain = {Block::Genesis(), Block(OTHERS_ID, 600s), Block(SM_ID, 600s*2), Block(OTHERS_ID, 600s*3), Block(SM_ID, 600s*4)};
+    selfish_miner.selfish_race = true;
 
     // Now the selfish miner finds a block. "The pool publishes its secret branch of length two".
     selfish_miner.FoundBlock(600s * 6, 5); // best chain size is 5 cause the rest of the miners have a 1-block fork too.
     expected_chain = {
         Block::Genesis(), Block(OTHERS_ID, 600s), Block(SM_ID, 600s*2), Block(OTHERS_ID, 600s*3),
-        Block(SM_ID, 600s*6 + SM_PROP_TIME), Block(SM_ID, 600s*6 + SM_PROP_TIME)
+        Block(SM_ID, 600s*4), Block(SM_ID, 600s*6 + SM_PROP_TIME)
     };
     assert(selfish_miner.chain == expected_chain);
 
@@ -280,6 +342,11 @@ void TestSelfishStrategy()
     best_chain = {Block::Genesis(), Block(OTHERS_ID, 600s), Block(SM_ID, 600s*2), Block(OTHERS_ID, 600s*3)};
     selfish_miner.NotifyBestChain({best_chain.begin(), best_chain.end()}, 600s*3);
     expected_chain = {Block::Genesis(), Block(OTHERS_ID, 600s), Block(SM_ID, 600s*2), Block(SM_ID, 600s*3 + SM_PROP_TIME)};
+    assert(selfish_miner.chain == expected_chain);
+
+    // If the selfish miner wins this race, it publishes the next block immediately.
+    selfish_miner.FoundBlock(600s * 4, best_chain.size());
+    expected_chain.emplace_back(SM_ID, 600s*4 + SM_PROP_TIME);
     assert(selfish_miner.chain == expected_chain);
 
     /** Case (g), lead was 2, others find a block. "The others almost close the gap as the lead drops to 1.
@@ -372,5 +439,6 @@ int main()
     //BlockIntervalSample();
     //MinerPickerSmallBig();
     //SimpleSim();
+    TestBlockPropagationParsing();
     TestSelfishStrategy();
 }

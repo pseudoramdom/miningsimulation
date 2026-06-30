@@ -19,17 +19,13 @@ RNG than the default one from the STL.
 # Running the simulation
 
 By default the program will run 32768 simulations for a year (in parallel) and print statistics
-averaged over all the runs. This can be tweaked by changing the `SIM_DURATION` and `SIM_RUNS`
-constants at the top of [`main.cpp`](main.cpp).
-
-The network settings can be tweaked by changing the definition of the `SetupMiners` function in
-[`main.cpp`](main.cpp). By default it's been set to approximate the hashrate distribution and block
-propagation times at the time of writing.
+averaged over all the runs. The default scenario uses a 1000 ms propagation time, a 40% selfish miner
+0, and the remaining hashrate split across other miners.
 
 You will need a C++ compiler compatible with C++20 (any remotely modern C++ compiler will do).
-That's it. For instance with clang 19:
+That's it. For instance with clang:
 ```
-clang++-19 -O3 -std=c++20 main.cpp -o simulation
+clang++ -O3 -std=c++20 main.cpp -o simulation
 ```
 
 Then simply run the program:
@@ -42,6 +38,48 @@ time, pass it in milliseconds:
 ```
 ./simulation 100
 ```
+
+To compare multiple propagation times in one invocation, pass a comma-separated list:
+```
+./simulation 100,500,1000,10000
+```
+
+Miner 0's hashrate and strategy can also be set at runtime. Miner 1 is automatically adjusted so
+the total hashrate remains 100%.
+```
+./simulation --miner0-honest --miner0-hashrates 40 --propagation-ms 100,500,1000,10000
+./simulation --miner0-selfish --miner0-hashrates 20,25,30,33,35,40,45,50 --propagation-ms 1000
+```
+
+For a fully custom hashrate distribution, pass `--miners`. The values must sum to 100. Use
+`--selfish-miner none` for an all-honest control, or pass a miner id to make that miner selfish.
+`--runs` controls the number of independent simulation runs, and `--duration-days` controls the
+simulated time horizon for each run.
+```
+./simulation --miners 40,30,20,10 --selfish-miner 0 --propagation-ms 100,500,1000 --runs 512 --duration-days 365
+./simulation --miners 40,30,20,10 --selfish-miner none --propagation-ms 100,500,1000
+```
+
+Use `--json` when consuming results from another tool:
+```
+./simulation --json --miners 40,30,20,10 --selfish-miner 0 --propagation-ms 100,1000 --runs 128
+```
+
+# Local web UI
+
+The repo also includes a small local web UI for configuring miners, propagation-time sweeps, and
+charting stale rates. Start the local server:
+```
+python3 sim_server.py
+```
+
+Then open:
+```
+http://127.0.0.1:8765
+```
+
+The browser UI is static JavaScript. The Python server is only a local bridge that validates inputs,
+runs `./simulation --json`, and returns the result to the page.
 
 # Example results
 
@@ -115,3 +153,7 @@ After running 32768 simulations for 365d each, on average:
 # Unit tests
 
 Some very basic unit tests are present in [`test.cpp`](test.cpp). This file requires C++23 and libc++ to compile at the moment.
+```
+clang++ -O3 -std=c++23 -stdlib=libc++ test.cpp -o test
+./test
+```

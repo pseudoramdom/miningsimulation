@@ -1,3 +1,7 @@
+#include <bit>
+#include <cmath>
+#include <cstdint>
+
 /** A fast, non cryptographically secure, RNG courtesy of Pieter Wuille who pointed
  * out that it would be much more efficient to use it instead of the standard library's.
  */
