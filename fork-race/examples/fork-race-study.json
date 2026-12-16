@@ -1,0 +1,28 @@
+{
+  "study": "Example independent-seed relay controls",
+  "seeds": ["101", "202", "303", "404"],
+  "trials_per_seed": 10000,
+  "workers": 2,
+  "trace_differences": 0,
+  "conditions": [
+    {
+      "id": "baseline",
+      "label": "All miners receive announcements; only the target has its block",
+      "config": {"cachedMiners": "none", "relayMiners": "all"}
+    },
+    {
+      "id": "no_receivers",
+      "label": "No miner receives stale-tip announcements",
+      "config": {"cachedMiners": "none", "relayMiners": "none"}
+    },
+    {
+      "id": "all_cached",
+      "label": "Every miner already has the stale block",
+      "config": {"cachedMiners": "all", "relayMiners": "all"}
+    }
+  ],
+  "analysis_plan": {
+    "purpose": "Small workflow example, not a powered study of rare incentive differences",
+    "scope": "Keep each condition separate; the same seeds pair conditions"
+  }
+}

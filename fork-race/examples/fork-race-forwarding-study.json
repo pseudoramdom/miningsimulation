@@ -1,0 +1,58 @@
+{
+  "study": "Direct delivery versus a three-miner forwarding line",
+  "seeds": ["6101", "6202", "6303", "6404"],
+  "trials_per_seed": 10000,
+  "workers": 2,
+  "trace_differences": 5,
+  "conditions": [
+    {
+      "id": "direct",
+      "label": "Original direct-delivery baseline",
+      "config": {
+        "networkModels": ["direct"],
+        "hashrates": [30],
+        "otherWeights": [35, 35],
+        "cachedMiners": "none",
+        "relayMiners": "all",
+        "peerLinks": "line",
+        "staleSourcePeers": [1]
+      }
+    },
+    {
+      "id": "forwarding",
+      "label": "Forwarding through miner 1 on a line",
+      "config": {
+        "networkModels": ["forwarding"],
+        "hashrates": [30],
+        "otherWeights": [35, 35],
+        "cachedMiners": "none",
+        "relayMiners": "all",
+        "peerLinks": "line",
+        "staleSourcePeers": [1]
+      }
+    }
+  ],
+  "condition_contrasts": [
+    {
+      "id": "forwarding_extra_incentive",
+      "label": "Change in the extra persistence incentive under forwarding",
+      "positive": "forwarding",
+      "negative": "direct",
+      "comparison": "added_persistence_incentive_blocks_vs_headers"
+    },
+    {
+      "id": "forwarding_honest_relay_gain",
+      "label": "Change in the honest target's public-download benefit under forwarding",
+      "positive": "forwarding",
+      "negative": "direct",
+      "comparison": "blocks_minus_headers_honest"
+    }
+  ],
+  "analysis_plan": {
+    "purpose": "Small workflow example, not a powered rare-event study or mainnet estimate",
+    "comparison": "Both conditions use the same discoveries. Within each, all three public relay modes and both mining policies are paired.",
+    "interpretation": "A positive extra-incentive contrast means forwarding increases the relative relay benefit to persistence. Compare this with the overall persistence-minus-honest gap, absolute rewards, reward share and unresolved outcomes.",
+    "inference": "Condition contrasts use paired master-seed reward differences. Share intervals use pooled within-condition joint moments, not between-condition trial covariance.",
+    "scope": "Connected three-miner line, fixed delays, parallel downloads and eager validation; no bandwidth queues, separate disconnect/connect cost or optimized withholding strategy"
+  }
+}

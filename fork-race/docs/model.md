@@ -16,6 +16,8 @@ Run all commands below from the repository’s `fork-race/` directory.
 - [Calibration](#calibration)
 - [Build and run](#build-and-run)
 - [JSON output](#json-output)
+- [Parameter sweeps](#parameter-sweeps)
+- [Independent-seed studies](#independent-seed-studies)
 
 ## Initial state
 
@@ -682,3 +684,180 @@ recipient. For `private_arrival` the roles reverse. Duplicate arrivals remain
 visible even when another path delivered a body earlier. Such deliveries can
 extend network settlement time. Trace events describe simulated state
 transitions. They omit wire-level details.
+
+## Parameter sweeps
+
+Run the [example sweep](../examples/fork-race-sweep.json) to compare 27
+scenarios with 10,000 paired trials each.
+
+```sh
+python3 scripts/fork_sweep.py --config examples/fork-race-sweep.json --output fork-race-sweep.json
+python3 tests/test_fork_sweep.py
+```
+
+Omitting `--config` runs one default scenario. Omitting `--output` sends
+JSON to standard output. Progress goes to standard error. Interrupting a
+running sweep preserves completed scenarios in the output.
+
+The [sweep runner](../scripts/fork_sweep.py) takes a JSON object. It expands
+all combinations of `hashrates`, `fetchMs` and `persistenceMs`. For each
+target share, it divides the remaining hashpower among the other miners in
+proportion to `otherWeights`. Each non-target miner needs a positive weight.
+The runner supports 2 to 32 miners.
+
+- `runs`, `seed` and optional `trialOffset` select the same master stream
+  segment for each scenario. Use a decimal string for a 64-bit seed. The
+  offset defaults to zero. Offset plus runs cannot exceed one million.
+- `blockReward` sets the value of the original `B` relative to one block.
+- `tiePolicy` selects `"first-seen"` or `"own-block-first"` for the target.
+  `firstSeen` sets the supplied arrival order (`"a"` or `"b"`).
+- `persistenceRule` selects `"strict"` (default), `"resolve-tie"` or
+  `"unlimited"` for the whole sweep. Omit `persistenceMs` for `"unlimited"`.
+  The runner normalizes that dimension to `[0]` for indexing and rejects
+  multiple deadlines. The engine receives no deadline in this case.
+- `initialDeficit`, `publicChildMs` (integer or null), `cachedMiners` and
+  `maxDeficit` set the starting fork and persistence limit.
+- `horizonSeconds`, `propagationMs`, `staleHeaderMs`, `validationMs`,
+  `jobSwitchMs` and `submitDelayMs` control timing. `skipEqualWorkFetch` is a boolean.
+- `relayMiners`, `fetchMiners` and `serveMiners` select public relay roles.
+  Missing or null fetch and serve lists inherit the public participants.
+  An empty list selects nobody. Miner lists accept ID arrays, `"none"`
+  or `"all"`.
+- `networkModels` accepts an array containing `"direct"`, `"forwarding"`
+  or both. `peerLinks` accepts `"line"`, `"ring"`, `"complete"` or edges
+  such as `[[0, 1], [1, 2]]`. `staleSourcePeers` defaults to `[1]`.
+  Direct delivery ignores graph and source adjacency settings.
+- `privateMiners` defaults to `[]`, and `privatePropagationMs` defaults to
+  10. A nonempty group needs at least two members. `comparePrivateRelay: true`
+  adds both enabled and disabled versions of the group to the sweep.
+
+Optional `minerNames`, `minerOrder` and `baselineHashrates` describe a
+submitted miner list. Supply all three together. Arrays use engine order,
+with the target first and the public branch owner second. `minerOrder` maps
+engine IDs to original rows. Baseline shares total 100 and non-target shares
+must agree with `otherWeights`. Metadata does not change the mining process.
+
+A sweep can contain at most 128 scenarios and two million total trials.
+The runner also caps the sum of the following estimates across scenarios
+at 252,000,000.
+
+```text
+runs × (1 + horizonSeconds / 600) × minerCount² × networkWeight
+```
+
+The scheduling weight is 1 for direct delivery and 4 for forwarding. A
+million one-hour trials on a three-miner line fit exactly. The weight affects
+only the scheduling limit. For larger comparisons, reduce the grid size
+or split conditions into separate runs.
+
+The output has `schema_version` 1 and `experiment` `fork-race-sweep`. It
+records the normalized configuration, completion status and a `scenarios`
+array. Each scenario carries its parameter values, actual miner shares,
+`parameters.networkModel`, `parameters.privateRelay` and the original CLI
+result. The engine configuration includes the graph and actual member lists.
+Sweeps omit event traces. To inspect an individual trial later, run the CLI
+with the same settings, master seed and absolute trial offset.
+
+Keep scenario estimates separate. Each interval applies to one scenario.
+After exploring a grid, confirm interesting settings with independent seeds
+and report how many trials contributed nonzero differences.
+
+## Independent-seed studies
+
+The [study runner](../scripts/fork_study.py) evaluates one sweep configuration
+per condition across a fixed list of master seeds. Conditions that share a
+seed and discovery inputs reuse the same discoveries. Treat their results as
+paired observations.
+
+The [example study](../examples/fork-race-study.json) compares a baseline
+with two controls. One disables stale-tip participation, and the other gives
+every miner the block up front. Either removes the benefit of proactively
+fetching the initial block in the direct model. Choose an empty output
+directory when preparing a study.
+
+```sh
+python3 scripts/fork_study.py prepare --config examples/fork-race-study.json --output /tmp/fork-study-example
+python3 scripts/fork_study.py run /tmp/fork-study-example
+python3 tests/test_fork_study.py
+```
+
+The [forwarding study](../examples/fork-race-forwarding-study.json) compares
+a line of miners with direct delivery using four matched master seeds.
+The examples illustrate the workflow. Their sample sizes may be too small
+to estimate rare incentive changes reliably.
+
+### Preparation and recovery
+
+Specify `study`, distinct `seeds`, `trials_per_seed` and `conditions`.
+Optional fields include `workers`, `trace_differences`, `analysis_plan` and
+`condition_contrasts`. Each condition has a unique `id`, `label` and
+single-scenario `config`. The study supplies the seed and trial count.
+Omit `trialOffset` from study conditions. The runner assigns consecutive
+offsets itself. Optional `batch_trials` limits each condition’s batch size.
+
+Preparation records a manifest with normalized settings, the complete batch
+plan, source and binary hashes and the current commit. Large runs split into
+smaller batches within the sweep work limit. If a batch takes too long,
+choose a smaller batch size before preparing the study.
+
+Resume an interrupted run with the same `run` command and checkout. The
+runner validates the manifest, source and binary hashes and completed batch
+contents before reusing results. Changed code or settings require a separate
+study. Complete the planned jobs regardless of interim significance or
+trace capture limits.
+
+### Outputs and uncertainty
+
+The output directory contains `raw/` batch results, `progress.json`,
+`summary.json`, `per-seed.csv`, `summary.csv` and `results-per-10000.csv`.
+The last file scales both block-count differences, the reward value gap
+and the marginal share incentive to 10,000 supplied forks. Additional exports include `case-metrics.csv`,
+`share-comparisons.csv`, `paired-outcomes.csv`, `paired-outcome-counts.csv`,
+`displacement-groups.csv` and `per-seed-reporting.csv`. Shares use percent,
+share differences use percentage points and paired times use seconds.
+Report sample counts alongside measurements.
+
+Batch moments merge first within each seed and then across seeds. The pooled
+paired interval uses all trials. A separate Student’s t interval uses the
+independent master-seed means as replicates. Timings include only trials
+that observed the relevant event. Seed intervals are omitted when contributing
+counts differ or are zero. Intervals describe pointwise sampling uncertainty
+within the chosen model. They do not account for uncertainty about actual
+network conditions.
+
+Filtered traces remain in the raw batches. The selection metadata reports
+any truncation. Replaying an old seed recovers the same sample. Use fresh
+seeds to gather independent evidence.
+
+### Private and public relay comparison
+
+The [private relay study](../examples/fork-race-private-relay-study.json)
+varies private membership and public downloads with the same starting fork
+and strategies. Its four seeds each contribute 10,000 trials per condition.
+When enabled, a 10 ms private link connects the target (40% of hashpower)
+to a 19% miner. The other miner retains its ordinary strategy. Group
+membership and latency apply across all six cases.
+
+Each entry in `condition_contrasts` names an `id`, `label`, `positive` and
+`negative` condition IDs and a `comparison` supported by the engine. Both
+conditions require matching discovery inputs. Results cover total and newly
+mined target blocks, reward value and the marginal share incentive.
+
+For each relay mode, let `gap` be Bob’s persistence reward minus his switching
+reward. The interaction measures how public downloads change the effect of
+access to private relay.
+
+```text
+private effect(m) = gap(private enabled, m) - gap(private disabled, m)
+interaction = private effect(blocks) - private effect(headers)
+```
+
+Equivalently, subtract the private-disabled condition’s
+`added_persistence_incentive_blocks_vs_headers` from the private-enabled
+condition’s value. A negative interaction means public downloads reduce the
+private group’s contribution to Bob’s relative payoff. Examine the underlying
+gaps to determine whether persistence earns more in either condition.
+
+Cross-condition intervals use Student’s t over differences between matched
+master-seed means. The runner writes these contrasts to the summary,
+`condition-contrasts.csv` and `condition-contrasts-per-10000.csv`.

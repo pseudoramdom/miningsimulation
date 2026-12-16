@@ -1,0 +1,69 @@
+{
+  "study": "Private relay and public stale-block availability",
+  "seeds": ["5101", "5202", "5303", "5404"],
+  "trials_per_seed": 10000,
+  "workers": 2,
+  "trace_differences": 5,
+  "conditions": [
+    {
+      "id": "public_only",
+      "label": "Ordinary public relay; no private group",
+      "config": {
+        "hashrates": [40],
+        "otherWeights": [19, 12, 11, 8, 5, 3, 1, 1],
+        "cachedMiners": "none",
+        "relayMiners": "all",
+        "privateMiners": "none",
+        "privatePropagationMs": 10,
+        "propagationMs": 100,
+        "fetchMs": [1000],
+        "persistenceMs": [60000]
+      }
+    },
+    {
+      "id": "private_group",
+      "label": "Target and 19% miner also share blocks privately",
+      "config": {
+        "hashrates": [40],
+        "otherWeights": [19, 12, 11, 8, 5, 3, 1, 1],
+        "cachedMiners": "none",
+        "relayMiners": "all",
+        "privateMiners": [0, 1],
+        "privatePropagationMs": 10,
+        "propagationMs": 100,
+        "fetchMs": [1000],
+        "persistenceMs": [60000]
+      }
+    }
+  ],
+  "condition_contrasts": [
+    {
+      "id": "private_effect_headers",
+      "label": "Private relay effect on the persistence gap with public headers only",
+      "positive": "private_group",
+      "negative": "public_only",
+      "comparison": "persist_minus_honest_headers"
+    },
+    {
+      "id": "private_effect_blocks",
+      "label": "Private relay effect on the persistence gap with public block downloads",
+      "positive": "private_group",
+      "negative": "public_only",
+      "comparison": "persist_minus_honest_blocks"
+    },
+    {
+      "id": "public_private_interaction",
+      "label": "Change in private relay's effect on the persistence gap when public block downloads are enabled",
+      "positive": "private_group",
+      "negative": "public_only",
+      "comparison": "added_persistence_incentive_blocks_vs_headers"
+    }
+  ],
+  "analysis_plan": {
+    "purpose": "Small workflow example, not a powered rare-event study",
+    "comparison": "Each condition runs all three public relay modes and both target policies using the same discoveries",
+    "interaction_sign": "Negative means public block downloads reduce private relay's relative benefit to persistence; positive means they increase it. Neither sign alone establishes profitable persistence.",
+    "inference": "Condition contrasts use paired master-seed means and Student t intervals; no per-trial covariance is inferred from batch summaries",
+    "scope": "Supplied forks, immediate publication, fixed private membership and delivery delay; no withholding, bandwidth contention, or optimized strategy"
+  }
+}

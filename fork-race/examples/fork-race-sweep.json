@@ -1,0 +1,12 @@
+{
+  "hashrates": [20, 30, 40],
+  "fetchMs": [100, 1000, 5000],
+  "persistenceMs": [10000, 60000, 300000],
+  "otherWeights": [1, 1],
+  "runs": 10000,
+  "seed": "1",
+  "initialDeficit": 0,
+  "cachedMiners": [1],
+  "relayMiners": "all",
+  "horizonSeconds": 3600
+}
