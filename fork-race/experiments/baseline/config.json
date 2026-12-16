@@ -1,0 +1,35 @@
+{
+  "model_version": 5,
+  "options": {
+    "seed": 42,
+    "runs": 1000000,
+    "miners": "30,35,35",
+    "network-model": "forwarding",
+    "peer-links": "line",
+    "stale-source-peers": "1",
+    "cached-miners": "none",
+    "relay-miners": "all",
+    "fetch-miners": "all",
+    "serve-miners": "all",
+    "private-miners": "none",
+    "skip-equal-work-fetch": 0,
+    "initial-deficit": 0,
+    "public-child-ms": 2000,
+    "propagation-ms": 100,
+    "stale-header-ms": 100,
+    "validation-ms": 50,
+    "job-switch-ms": 0,
+    "max-deficit": 1,
+    "horizon-seconds": 3600
+  },
+  "scenarios": {
+    "main":  {"fetch-ms": 1000, "persistence-ms": 60000},
+    "slow":  {"fetch-ms": 5000, "persistence-ms": 60000},
+    "short": {"fetch-ms": 1000, "persistence-ms": 3000}
+  },
+  "trial_offset": 718980,
+  "traces": {
+    "trace-1s": "main",
+    "trace-5s": "slow"
+  }
+}

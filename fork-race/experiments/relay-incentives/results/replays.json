@@ -1,0 +1,710 @@
+[
+  {
+    "name": "scheduled",
+    "arguments": [
+      "--seed",
+      "82300",
+      "--runs",
+      "1",
+      "--miners",
+      "30,35.0,35.0",
+      "--network-model",
+      "forwarding",
+      "--cached-miners",
+      "none",
+      "--fetch-ms",
+      "1000",
+      "--persistence-rule",
+      "unlimited",
+      "--horizon-seconds",
+      "3600",
+      "--public-child-ms",
+      "2000",
+      "--trial-offset",
+      "29772",
+      "--trace-trials",
+      "1",
+      "--json"
+    ],
+    "discoveries": [
+      {
+        "time_ms": 683290,
+        "miner": 0
+      },
+      {
+        "time_ms": 1346681,
+        "miner": 0
+      },
+      {
+        "time_ms": 1347032,
+        "miner": 2
+      },
+      {
+        "time_ms": 1436428,
+        "miner": 2
+      },
+      {
+        "time_ms": 2435212,
+        "miner": 0
+      },
+      {
+        "time_ms": 2832281,
+        "miner": 1
+      },
+      {
+        "time_ms": 3197532,
+        "miner": 2
+      }
+    ],
+    "cases": [
+      {
+        "relay": "off",
+        "policy": "honest",
+        "target": 3,
+        "common_tip": 10,
+        "parents": [
+          0,
+          0,
+          0,
+          1,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ]
+      },
+      {
+        "relay": "off",
+        "policy": "persist",
+        "target": 0,
+        "common_tip": 10,
+        "parents": [
+          0,
+          0,
+          0,
+          1,
+          2,
+          4,
+          3,
+          6,
+          5,
+          7,
+          9
+        ]
+      },
+      {
+        "relay": "headers",
+        "policy": "honest",
+        "target": 3,
+        "common_tip": 10,
+        "parents": [
+          0,
+          0,
+          0,
+          1,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ]
+      },
+      {
+        "relay": "headers",
+        "policy": "persist",
+        "target": 0,
+        "common_tip": 10,
+        "parents": [
+          0,
+          0,
+          0,
+          1,
+          2,
+          4,
+          3,
+          6,
+          5,
+          7,
+          9
+        ]
+      },
+      {
+        "relay": "blocks",
+        "policy": "honest",
+        "target": 3,
+        "common_tip": 10,
+        "parents": [
+          0,
+          0,
+          0,
+          1,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ]
+      },
+      {
+        "relay": "blocks",
+        "policy": "persist",
+        "target": 4,
+        "common_tip": 10,
+        "parents": [
+          0,
+          0,
+          0,
+          1,
+          2,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ]
+      }
+    ],
+    "delta": 4
+  },
+  {
+    "name": "cached",
+    "arguments": [
+      "--seed",
+      "82300",
+      "--runs",
+      "1",
+      "--miners",
+      "30,35.0,35.0",
+      "--network-model",
+      "forwarding",
+      "--cached-miners",
+      "1,2",
+      "--fetch-ms",
+      "1000",
+      "--persistence-rule",
+      "unlimited",
+      "--horizon-seconds",
+      "3600",
+      "--public-child-ms",
+      "2000",
+      "--trial-offset",
+      "29772",
+      "--trace-trials",
+      "1",
+      "--json"
+    ],
+    "discoveries": [
+      {
+        "time_ms": 683290,
+        "miner": 0
+      },
+      {
+        "time_ms": 1346681,
+        "miner": 0
+      },
+      {
+        "time_ms": 1347032,
+        "miner": 2
+      },
+      {
+        "time_ms": 1436428,
+        "miner": 2
+      },
+      {
+        "time_ms": 2435212,
+        "miner": 0
+      },
+      {
+        "time_ms": 2832281,
+        "miner": 1
+      },
+      {
+        "time_ms": 3197532,
+        "miner": 2
+      }
+    ],
+    "cases": [
+      {
+        "relay": "off",
+        "policy": "honest",
+        "target": 3,
+        "common_tip": 10,
+        "parents": [
+          0,
+          0,
+          0,
+          1,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ]
+      },
+      {
+        "relay": "off",
+        "policy": "persist",
+        "target": 0,
+        "common_tip": 10,
+        "parents": [
+          0,
+          0,
+          0,
+          1,
+          2,
+          4,
+          3,
+          6,
+          5,
+          7,
+          9
+        ]
+      },
+      {
+        "relay": "headers",
+        "policy": "honest",
+        "target": 3,
+        "common_tip": 10,
+        "parents": [
+          0,
+          0,
+          0,
+          1,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ]
+      },
+      {
+        "relay": "headers",
+        "policy": "persist",
+        "target": 0,
+        "common_tip": 10,
+        "parents": [
+          0,
+          0,
+          0,
+          1,
+          2,
+          4,
+          3,
+          6,
+          5,
+          7,
+          9
+        ]
+      },
+      {
+        "relay": "blocks",
+        "policy": "honest",
+        "target": 3,
+        "common_tip": 10,
+        "parents": [
+          0,
+          0,
+          0,
+          1,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ]
+      },
+      {
+        "relay": "blocks",
+        "policy": "persist",
+        "target": 4,
+        "common_tip": 10,
+        "parents": [
+          0,
+          0,
+          0,
+          1,
+          2,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ]
+      }
+    ],
+    "delta": 4
+  },
+  {
+    "name": "tie",
+    "arguments": [
+      "--seed",
+      "83200",
+      "--runs",
+      "1",
+      "--miners",
+      "30,35.0,35.0",
+      "--network-model",
+      "forwarding",
+      "--cached-miners",
+      "none",
+      "--fetch-ms",
+      "1000",
+      "--persistence-rule",
+      "unlimited",
+      "--horizon-seconds",
+      "3600",
+      "--first-seen",
+      "a",
+      "--tie-policy",
+      "own-block-first",
+      "--trial-offset",
+      "11489",
+      "--trace-trials",
+      "1",
+      "--json"
+    ],
+    "discoveries": [
+      {
+        "time_ms": 73781,
+        "miner": 0
+      },
+      {
+        "time_ms": 74278,
+        "miner": 2
+      },
+      {
+        "time_ms": 858427,
+        "miner": 2
+      },
+      {
+        "time_ms": 1054614,
+        "miner": 1
+      },
+      {
+        "time_ms": 1471947,
+        "miner": 1
+      }
+    ],
+    "cases": [
+      {
+        "relay": "off",
+        "policy": "honest",
+        "target": 0,
+        "common_tip": 7,
+        "parents": [
+          0,
+          0,
+          0,
+          2,
+          1,
+          4,
+          5,
+          6
+        ]
+      },
+      {
+        "relay": "off",
+        "policy": "persist",
+        "target": 0,
+        "common_tip": 7,
+        "parents": [
+          0,
+          0,
+          0,
+          2,
+          1,
+          4,
+          5,
+          6
+        ]
+      },
+      {
+        "relay": "headers",
+        "policy": "honest",
+        "target": 0,
+        "common_tip": 7,
+        "parents": [
+          0,
+          0,
+          0,
+          2,
+          1,
+          4,
+          5,
+          6
+        ]
+      },
+      {
+        "relay": "headers",
+        "policy": "persist",
+        "target": 0,
+        "common_tip": 7,
+        "parents": [
+          0,
+          0,
+          0,
+          2,
+          1,
+          4,
+          5,
+          6
+        ]
+      },
+      {
+        "relay": "blocks",
+        "policy": "honest",
+        "target": 2,
+        "common_tip": 7,
+        "parents": [
+          0,
+          0,
+          0,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      },
+      {
+        "relay": "blocks",
+        "policy": "persist",
+        "target": 2,
+        "common_tip": 7,
+        "parents": [
+          0,
+          0,
+          0,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      }
+    ],
+    "delta": 0
+  },
+  {
+    "name": "negative",
+    "arguments": [
+      "--seed",
+      "1023",
+      "--runs",
+      "1",
+      "--miners",
+      "30,35.0,35.0",
+      "--network-model",
+      "forwarding",
+      "--cached-miners",
+      "none",
+      "--fetch-ms",
+      "5000",
+      "--persistence-rule",
+      "strict",
+      "--horizon-seconds",
+      "3600",
+      "--public-child-ms",
+      "2000",
+      "--persistence-ms",
+      "60000",
+      "--trial-offset",
+      "987229",
+      "--trace-trials",
+      "1",
+      "--json"
+    ],
+    "discoveries": [
+      {
+        "time_ms": 17103,
+        "miner": 0
+      },
+      {
+        "time_ms": 17266,
+        "miner": 2
+      },
+      {
+        "time_ms": 296308,
+        "miner": 2
+      },
+      {
+        "time_ms": 298922,
+        "miner": 0
+      },
+      {
+        "time_ms": 922719,
+        "miner": 2
+      },
+      {
+        "time_ms": 1893568,
+        "miner": 0
+      },
+      {
+        "time_ms": 2049947,
+        "miner": 1
+      },
+      {
+        "time_ms": 2166369,
+        "miner": 1
+      },
+      {
+        "time_ms": 2443227,
+        "miner": 1
+      },
+      {
+        "time_ms": 2697820,
+        "miner": 2
+      }
+    ],
+    "cases": [
+      {
+        "relay": "off",
+        "policy": "honest",
+        "target": 1,
+        "common_tip": 13,
+        "parents": [
+          0,
+          0,
+          0,
+          1,
+          3,
+          3,
+          5,
+          4,
+          6,
+          8,
+          9,
+          10,
+          11,
+          12
+        ]
+      },
+      {
+        "relay": "off",
+        "policy": "persist",
+        "target": 2,
+        "common_tip": 13,
+        "parents": [
+          0,
+          0,
+          0,
+          1,
+          2,
+          3,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ]
+      },
+      {
+        "relay": "headers",
+        "policy": "honest",
+        "target": 1,
+        "common_tip": 13,
+        "parents": [
+          0,
+          0,
+          0,
+          1,
+          3,
+          3,
+          5,
+          4,
+          6,
+          8,
+          9,
+          10,
+          11,
+          12
+        ]
+      },
+      {
+        "relay": "headers",
+        "policy": "persist",
+        "target": 2,
+        "common_tip": 13,
+        "parents": [
+          0,
+          0,
+          0,
+          1,
+          2,
+          3,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ]
+      },
+      {
+        "relay": "blocks",
+        "policy": "honest",
+        "target": 2,
+        "common_tip": 13,
+        "parents": [
+          0,
+          0,
+          0,
+          1,
+          3,
+          3,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ]
+      },
+      {
+        "relay": "blocks",
+        "policy": "persist",
+        "target": 2,
+        "common_tip": 13,
+        "parents": [
+          0,
+          0,
+          0,
+          1,
+          2,
+          3,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ]
+      }
+    ],
+    "delta": -1
+  }
+]

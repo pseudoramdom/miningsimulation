@@ -1,7 +1,9 @@
 # Block propagation simulator
 
 This branch also contains [Fork Race](fork-race/docs/model.md), a separate
-experiment on stale-tip relay and mining incentives.
+experiment on stale-tip relay and mining incentives. Read the
+[study results](fork-race/experiments/relay-incentives/RESULTS.md) or
+[reproduce the experiments](fork-race/experiments/relay-incentives/README.md).
 The [MIT grant](LICENSE) covers pseudoramdom's original Fork Race
 contributions only. It excludes the upstream simulator and shared
 random number generator.

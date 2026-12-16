@@ -1,6 +1,25 @@
 # Relay incentives
 
-From `fork-race/experiments/relay-incentives/`, build the sampler with a C++20 compiler.
+[Read the results](RESULTS.md) or [inspect all conditions](results/conditions.csv).
+
+To verify the archive from `fork-race/experiments/relay-incentives/`, build both
+native executables, then run the four studies and compare the tables.
+
+```sh
+clang++ -O3 -std=c++20 ../../fork_race.cpp -o ../../fork-race
+clang++ -O3 -std=c++20 sample.cpp -o /tmp/fork-sample
+python3 reproduce.py /tmp/fork-sample /tmp/fork-relay-incentives --workers 8
+```
+
+Use a fresh work directory for a new binary. Rerunning with the same
+work directory reuses completed batches. `--write NEW_DIRECTORY` creates
+a separate archive. The default compares all rows, the sample plan,
+four replay examples and source hashes. `conditions.csv` lists inclusive
+seed ranges. Multiply `draws` by the number of seeds for a condition’s
+total. The rows in each `*-seeds.csv` file have equal weight within
+that condition. The corresponding `*-summary.csv` files include signed
+changes, weighted frequencies and intervals. The summary tables omit
+the raw batch offsets, which remain in the local work directory.
 
 This native research sampler uses the same configuration parser, event engine
 and payoffs as the CLI. Run these commands from `fork-race/experiments/relay-incentives/`.

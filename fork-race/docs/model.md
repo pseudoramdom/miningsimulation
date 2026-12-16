@@ -589,7 +589,7 @@ one million. The two trace options are mutually exclusive and require `--json`.
 
 All miner lists use zero-based IDs. Miner 0 always has `B`. Cache settings
 specify additional miners. The CLI uses direct delivery by default. The
-reference experiment uses
+[baseline configuration](../experiments/baseline/config.json) uses
 forwarding and a scheduled public child.
 
 | Option | Default | Meaning |
