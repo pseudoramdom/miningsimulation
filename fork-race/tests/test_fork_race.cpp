@@ -270,6 +270,43 @@ void TestPersistenceLimits()
     AssertSameOutcome(abandoned, honest);
 }
 
+void TestPersistenceRules()
+{
+    auto config{TestConfig()};
+    config.initial_deficit = 1;
+    config.cached_miners = {1, 2};
+    config.propagation_ms = config.validation_ms = 0;
+    config.persistence_ms = 500;
+    for (auto rule : {PersistenceRule::STRICT, PersistenceRule::RESOLVE_TIE, PersistenceRule::UNLIMITED}) {
+        config.persistence_rule = rule;
+        const bool strict{rule == PersistenceRule::STRICT};
+        const bool unlimited{rule == PersistenceRule::UNLIMITED};
+        const auto run = [&](std::initializer_list<Discovery> schedule) {
+            return Run(config, Relay::OFF, Policy::PERSIST, schedule, true);
+        };
+
+        // Expiration precedes discoveries at the same timestamp.
+        const auto late{run({{500, 0}, {600, 0}})};
+        assert(late.blocks[4].parent == (unlimited ? 2U : 3U));
+        assert(late.rescued == unlimited);
+        const auto tie{run({{499, 0}, {500, 0}})};
+        assert(tie.blocks[5].parent == (strict ? 3U : 4U));
+        assert(tie.rewards[0] == (strict ? 1U : 3U));
+        if (rule == PersistenceRule::RESOLVE_TIE) assert(FirstEventTime(tie, "persistence_resolved", 0, 5) == 500);
+        const auto cutoff{run({{499, 0}})};
+        assert(!cutoff.unresolved);
+        assert(cutoff.convergence_ms.has_value() == strict);
+        const auto lost{run({{499, 0}, {600, 1}, {700, 0}})};
+        assert(lost.blocks[6].parent == (unlimited ? 4U : 5U));
+        const auto limit{run({{499, 0}, {600, 1}, {700, 1}, {800, 0}})};
+        assert(limit.blocks[7].parent == 6);
+        const auto second_tie{run({{100, 0}, {200, 1}, {300, 0}, {900, 0}})};
+        assert(second_tie.rescued == !strict);
+        const auto behind_again{run({{100, 0}, {200, 1}, {550, 0}})};
+        assert(behind_again.blocks[6].parent == (unlimited ? 4U : 5U));
+    }
+}
+
 void TestCutoffAndSettlement()
 {
     auto config{TestConfig()};
@@ -368,6 +405,46 @@ void TestJobTiming()
     assert(FirstEventTime(jobs, "mining_tip", 0, 3) == 500);
     assert(jobs.blocks[5].parent == 3);
     assert(FirstEventTime(jobs, "mining_tip", 0, 4) == 660);
+}
+
+void TestEqualWorkPolicies()
+{
+    auto config{TestConfig()};
+    config.cached_miners = {1, 2};
+    config.first_seen = FirstSeen::A;
+    config.propagation_ms = config.validation_ms = 0;
+    for (auto policy : {Policy::HONEST, Policy::PERSIST}) {
+        for (auto rule : {TiePolicy::FIRST_SEEN, TiePolicy::OWN_BLOCK_FIRST}) {
+            config.tie_policy = rule;
+            const bool own{rule == TiePolicy::OWN_BLOCK_FIRST};
+            const auto initial{Run(config, Relay::OFF, policy, std::vector<Discovery>{{100, 0}}, true)};
+            assert(initial.blocks[3].parent == (own ? 2U : 1U));
+            assert(initial.rescued == own);
+            assert(initial.first_displacement_ms.has_value() == !own);
+            assert(initial.rewards[0] == (own ? 2U : 1U));
+        }
+    }
+
+    config.first_seen = FirstSeen::B;
+    config.submit_delay_ms = 200;
+    config.job_switch_ms = 50;
+    const std::vector<Discovery> schedule{{100, 1}, {150, 0}, {400, 0}};
+    for (auto policy : {Policy::HONEST, Policy::PERSIST}) {
+        config.persistence_ms = 0;
+        for (auto rule : {TiePolicy::FIRST_SEEN, TiePolicy::OWN_BLOCK_FIRST}) {
+            config.tie_policy = rule;
+            const bool own{rule == TiePolicy::OWN_BLOCK_FIRST};
+            const auto race{Run(config, Relay::OFF, policy, schedule, true)};
+            assert(race.first_displacement_ms == 300);
+            assert(race.blocks[4].parent == 2);
+            assert(race.blocks[5].parent == (own ? 4U : 3U));
+            assert(race.rescued == own);
+            if (own) assert(FirstEventTime(race, "active_tip", 0, 4) == 350);
+        }
+    }
+    config.initial_deficit = 1;
+    const auto behind{Run(config, Relay::OFF, Policy::HONEST, {})};
+    assert(behind.miners[0].active_tip == 3);
 }
 
 void TestSubmissionDelay()
@@ -840,10 +917,12 @@ int main()
     TestPrivateRelayDelivery();
     TestPrivateRelayDeliveryRaces();
     TestPersistenceLimits();
+    TestPersistenceRules();
     TestCutoffAndSettlement();
     TestControlledDisplacement();
     TestJobTiming();
     TestSubmissionDelay();
+    TestEqualWorkPolicies();
     TestDiscoveryStreams();
     TestForwardingActiveChain();
     TestForwardingCompetingBranches();

@@ -23,11 +23,16 @@ using Time = int64_t;
 
 enum class Relay { OFF, HEADERS, BLOCKS };
 enum class Policy { HONEST, PERSIST };
+enum class TiePolicy { FIRST_SEEN, OWN_BLOCK_FIRST };
+enum class FirstSeen { A, B };
+enum class PersistenceRule { STRICT, RESOLVE_TIE, UNLIMITED };
 enum class NetworkModel { DIRECT, FORWARDING };
 
 struct Config {
     std::vector<double> hashrates{30, 35, 35};
     int initial_deficit{0};
+    TiePolicy tie_policy{TiePolicy::FIRST_SEEN};
+    FirstSeen first_seen{FirstSeen::B};
     std::vector<unsigned> cached_miners{1};
     std::vector<unsigned> relay_miners{0, 1, 2};
     std::optional<std::vector<unsigned>> fetch_miners;
@@ -43,6 +48,7 @@ struct Config {
     Time stale_header_ms{100};
     Time fetch_ms{1000};
     Time validation_ms{50};
+    PersistenceRule persistence_rule{PersistenceRule::STRICT};
     Time persistence_ms{60'000};
     int max_deficit{1};
     std::optional<Time> public_child_ms;
@@ -248,7 +254,7 @@ class Experiment {
     unsigned m_initial_blocks{0};
     unsigned m_best_b{2};
     std::optional<Time> m_deadline;
-    bool m_abandoned{false};
+    bool m_persistence_ended{false};
     std::optional<Time> m_converged_since;
     std::vector<unsigned> m_issued_jobs;
     std::vector<bool> m_switched;
@@ -415,17 +421,23 @@ class Experiment {
         if (miner == 0 && !m_result.first_displacement_ms && deficit > 0 && !Descends(state.active_tip, 2)) {
             m_result.first_displacement_ms = m_now;
             Record("first_displacement", 0, state.active_tip);
-        }
-        if (miner == 0 && m_policy == Policy::PERSIST && !m_abandoned) {
-            if (!m_deadline && m_result.first_displacement_ms) {
-                m_deadline = m_now + m_config.persistence_ms;
-                Schedule(*m_deadline, EventKind::TIMEOUT, 0, m_best_b);
+            if (m_policy == Policy::PERSIST) {
+                if (m_config.persistence_rule != PersistenceRule::UNLIMITED) {
+                    m_deadline = m_now + m_config.persistence_ms;
+                    Schedule(*m_deadline, EventKind::TIMEOUT, 0, m_best_b);
+                }
                 Record("persistence_started", 0, m_best_b);
             }
-            if (deficit > m_config.max_deficit || (m_deadline && m_now >= *m_deadline)) {
-                m_abandoned = true;
-                Record("persistence_abandoned", 0, m_best_b);
-            } else if (m_deadline) {
+        }
+        if (miner == 0 && m_policy == Policy::PERSIST && m_result.first_displacement_ms && !m_persistence_ended) {
+            // A zero deficit can also mean that B already became the active branch.
+            const bool finish_tie{m_config.persistence_rule == PersistenceRule::RESOLVE_TIE &&
+                                  deficit == 0 && !Descends(state.active_tip, 2)};
+            if (deficit > m_config.max_deficit || (m_deadline && m_now >= *m_deadline && !finish_tie)) {
+                m_persistence_ended = true;
+                const bool won_tie{m_config.persistence_rule == PersistenceRule::RESOLVE_TIE && Descends(state.active_tip, 2)};
+                Record(won_tie ? "persistence_resolved" : "persistence_abandoned", 0, m_best_b);
+            } else {
                 selected = m_best_b;
             }
         }
@@ -446,7 +458,12 @@ class Experiment {
             m_result.blocks[block].height > m_result.blocks[m_best_b].height) {
             m_best_b = block;
         }
-        if (m_result.blocks[block].height > m_result.blocks[state.active_tip].height) {
+        const auto& candidate{m_result.blocks[block]};
+        const auto& current{m_result.blocks[state.active_tip]};
+        const bool prefer_own{miner == 0 && m_config.tie_policy == TiePolicy::OWN_BLOCK_FIRST &&
+                              candidate.height == current.height && candidate.miner == 0 && current.miner != 0};
+        if (candidate.height > current.height || prefer_own) {
+            if (prefer_own && Descends(block, 2)) m_best_b = block;
             const unsigned previous{state.active_tip};
             state.active_tip = block;
             Record("active_tip", miner, block);
@@ -665,7 +682,9 @@ class Experiment {
             state.headers[2] = cached;
             state.bodies[2] = cached;
             state.validated[2] = cached;
-            state.active_tip = miner == 0 && m_config.initial_deficit == 0 ? 2 : a_tip;
+            const bool on_b{miner == 0 && m_config.initial_deficit == 0 &&
+                            (m_config.first_seen == FirstSeen::B || m_config.tie_policy == TiePolicy::OWN_BLOCK_FIRST)};
+            state.active_tip = on_b ? 2 : a_tip;
             state.mining_tip = state.active_tip;
             // At the supplied displacement the workers still have the target's old job.
             if (miner == 0 && m_config.initial_deficit == 1 && m_config.job_switch_ms > 0) state.mining_tip = 2;
@@ -686,6 +705,7 @@ class Experiment {
         TrackConvergence();
         // The target announces its active tip like any other, so its neighbors
         // download the equal-work block without forwarding it further.
+        // Bob also publishes his own B when he saw A first and continues mining A.
         if (Forwarding() && m_config.initial_deficit == 0) SendPeer(0, 2);
         for (const unsigned miner : m_config.private_miners) {
             if (m_result.miners[miner].bodies[2]) SendPrivate(miner, 2);
