@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <style>
+    path { fill: oklch(23% 0.012 55) }
+    rect { fill: oklch(52% 0.135 42) }
+    @media (prefers-color-scheme: dark) {
+      path { fill: oklch(92% 0.008 80) }
+      rect { fill: oklch(75% 0.115 55) }
+    }
+  </style>
+  <path d="M1 1h4v4H1z M6 1h4v4H6z M1 6h4v4H1z M1 11h4v4H1z"/>
+  <rect x="11" y="6" width="4" height="4"/>
+</svg>

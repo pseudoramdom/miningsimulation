@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stale tip relay · pseudoramdom</title>
+  <meta name="description" content="Explore how propagation delays affect stale blocks and mining revenue. Learn how BIP 332 helps nodes observe competing branches.">
+  <link rel="canonical" href="https://staletip.pseudoramdom.com/">
+  <link rel="icon" href="./favicon.svg">
+  $theme_init
+  <link rel="stylesheet" href="./fork-race/theme.css">
+  <link rel="stylesheet" href="./fork-race/fork-race.css">
+  <link rel="stylesheet" href="./fork-race/study.css">
+  <link rel="stylesheet" href="./brand.css">
+  <link rel="stylesheet" href="./home.css">
+  <script src="./fork-race/theme.js" defer></script>
+  <script type="module" src="./home.mjs"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      $wordmark
+      <nav aria-label="Main navigation">
+        <a href="#proposal">Proposal</a>
+        <a href="./fork-race/">Fork race</a>
+      </nav>
+      $theme_toggle
+    </div>
+  </header>
+  <main class="article" id="main" tabindex="-1">
+    <h1>Stale tip relay</h1>
+    <p class="lede">A proposal to make stale blocks more observable and enable better measurement of block propagation delays in Bitcoin.</p>
+    <div class="study-links jump">
+      <a href="#propagation">Explore the charts</a>
+      <a href="#history">See the mainnet data</a>
+    </div>
+
+    <section class="chapter" id="race">
+      <h2>Block race</h2>
+      <p>Alice and Bob are mining on the same parent block, P. Alice finds A and broadcasts it. Two seconds later Bob finds a block too. Which block did he build on?</p>
+      <figure id="race-demo" class="lab">
+        <div class="control js-only">
+          <label for="race-delay">Propagation delay</label>
+          <output for="race-delay" data-delay>10 s</output>
+          <input id="race-delay" type="range" min="0" max="20" step="0.1" value="10" aria-describedby="race-tip">
+        </div>
+        <svg id="discovery" viewBox="0 0 480 158" role="img" aria-labelledby="race-alt">
+          <title id="race-alt">Alice extends A with A2. Bob’s competing block B becomes stale.</title>
+          <defs>
+            <pattern id="paper-dots" width="8" height="8" patternUnits="userSpaceOnUse">
+              <circle cx="4" cy="4" r=".9" fill="var(--life-dot)"/>
+            </pattern>
+            <pattern id="lost" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="6" height="6" fill="var(--paper)"/>
+              <path d="M0 0V6" stroke="var(--accent)" stroke-width="3" opacity=".4"/>
+            </pattern>
+          </defs>
+          <rect width="480" height="158" fill="url(#paper-dots)"/>
+          <g class="block-track">
+            <path d="M46 79H94L133 46H170"/>
+            <path id="bob-edge" d="M94 79L133 112H170"/>
+            <path id="last-edge" d="M170 46H351"/>
+          </g>
+          <g id="relay-progress" style="display:none">
+            <path d="M185 66H402"/>
+            <circle id="in-flight" cx="207" cy="66" r="5"/>
+            <text id="receipt" x="313" y="104"></text>
+          </g>
+          <g class="chain-block" transform="translate(46 79)">
+            <rect x="-18" y="-18" width="36" height="36"/><text y="6">P</text>
+          </g>
+          <g class="chain-block" transform="translate(170 46)">
+            <rect x="-18" y="-18" width="36" height="36"/><text y="6">A</text>
+            <text class="who" y="-28">Alice</text>
+          </g>
+          <g id="bob-block" class="chain-block stale" transform="translate(170 112)">
+            <rect x="-18" y="-18" width="36" height="36"/><text y="6">B</text>
+            <text class="who" id="bob-label" y="36">Bob · stale</text>
+          </g>
+          <g id="last-block" class="chain-block" transform="translate(351 46)">
+            <rect x="-18" y="-18" width="36" height="36"/><text y="6">A2</text>
+            <text class="who" y="-28">Alice</text>
+          </g>
+        </svg>
+        <div class="steps js-only" role="group" aria-label="Block discoveries and relay">
+          <button data-step="0">0 s</button>
+          <button data-step="1">1 s</button>
+          <button data-step="2">2 s</button>
+          <button data-step="3" aria-pressed="true">30 s</button>
+          <button id="play" type="button">Replay</button>
+        </div>
+        <figcaption class="small" id="outcome" aria-live="polite">Alice extends A at 30 s. Her branch has more work, so Bob abandons B.</figcaption>
+      </figure>
+      <p id="race-tip" class="js-only"><button type="button" id="contrast">Try a 1-second delay</button> to replay the same discoveries with a different outcome. If A arrives by the two-second mark, Bob builds on it.</p>
+      <p>A <strong>stale block</strong> is a valid block outside the active chain. Its miner earns no reward from that block while it stays off the chain.</p>
+    </section>
+
+    <section class="chapter" id="probability">
+      <h2>Propagation</h2>
+      <p>While A travels across the network, miners who haven’t received it keep working on P. A longer delay gives them more time to find a competing block. Over many heights, the stale block rate gives us an indirect measure of propagation delay.</p>
+      <p id="chance">Suppose Alice controls <span data-alice-share>40%</span> of the hashrate. If everyone else receives A after <span data-delay>10 s</span>, the chance of a competing block is <strong data-competitor>0.995%</strong>.</p>
+      <details id="competitor-derivation">
+        <summary>Deriving the probability of a competing block</summary>
+        <div id="competitor">
+          <p><strong>Mining is memoryless.</strong> Each new hash has the same chance of success, however long miners have been searching. With constant hashrate and difficulty, we can model block discoveries as a Poisson process.</p>
+          <p>With a mean block interval of <i>T</i> = 600 seconds, the network finds blocks at a rate of <i>λ</i>&nbsp;=&nbsp;1/<i>T</i>&nbsp;=&nbsp;1/600 per second.</p>
+          <p>Let <i>N</i> count the blocks miners find during a propagation delay of <i>τ</i> seconds. The expected count is <i>λτ</i>.</p>
+          <dl class="poisson">
+            <div>
+              <dt>Exactly <i>k</i> blocks</dt>
+              <dd>P(<i>N</i> = <i>k</i>) = (<i>λτ</i>)<sup><i>k</i></sup> e<sup>−<i>λτ</i></sup> / <i>k</i>!</dd>
+            </div>
+            <div>
+              <dt>Zero blocks</dt>
+              <dd>P(<i>N</i> = 0) = e<sup>−<i>λτ</i></sup></dd>
+            </div>
+            <div>
+              <dt>Exactly one block</dt>
+              <dd>P(<i>N</i> = 1) = <i>λτ</i> e<sup>−<i>λτ</i></sup></dd>
+            </div>
+            <div>
+              <dt>At least one block</dt>
+              <dd>P(<i>N</i> ≥ 1) = 1 − e<sup>−<i>λτ</i></sup></dd>
+            </div>
+            <div>
+              <dt>At least two blocks</dt>
+              <dd>P(<i>N</i> ≥ 2) = 1 − (1 + <i>λτ</i>) e<sup>−<i>λτ</i></sup></dd>
+            </div>
+          </dl>
+          <p>To get the probability of at least one block, subtract P(<i>N</i> = 0) from 1. For at least two blocks, also subtract P(<i>N</i> = 1).</p>
+          <p>For a delay much shorter than 600 seconds, use e<sup>−<i>x</i></sup> ≈ 1 − <i>x</i> with <i>x</i> = <i>τ</i>/600. Across the whole network, this gives</p>
+          <p class="formula">P(<i>N</i> ≥ 1) = 1 − e<sup>−<i>τ</i> / 600</sup> ≈ <i>τ</i> / 600</p>
+          <h3 id="competitor-example">Which discoveries compete with A?</h3>
+          <p>Alice starts building on A immediately. If she controls a fraction <i>h</i> of the hashrate, only the remaining fraction 1 − <i>h</i> can find a competitor. Substitute the other miners’ rate <i>λ</i><sub>other</sub> = (1 − <i>h</i>) / 600 into the formula for at least one block.</p>
+          <p class="formula">P(competitor) = 1 − e<sup>−(1 − <i>h</i>)<i>τ</i> / 600</sup></p>
+          <div class="lab js-only">
+            <div class="control">
+              <label for="alice-share">Alice’s hashrate (<i>h</i>)</label>
+              <output for="alice-share" data-alice-share>40%</output>
+              <input id="alice-share" type="range" min="1" max="100" value="40" aria-describedby="probability-scope">
+            </div>
+            <div class="control">
+              <label for="competitor-delay">Propagation delay (<i>τ</i>)</label>
+              <output for="competitor-delay" data-delay>10 s</output>
+              <input id="competitor-delay" type="range" min="0" max="20" step="0.1" value="10" aria-describedby="probability-scope">
+            </div>
+            <p id="probability-scope" class="small">Alice’s share applies only to this example. The delay also updates the race and charts.</p>
+          </div>
+          <dl class="calculation">
+            <div>
+              <dt>Remaining hashrate</dt>
+              <dd>1 − <span id="alice-fraction">0.4</span></dd>
+              <dd data-other-share>60%</dd>
+            </div>
+            <div>
+              <dt>Other miners’ rate</dt>
+              <dd><i>λ</i><sub>other</sub> = <span data-other-fraction>0.6</span> / 600</dd>
+              <dd><span id="other-rate">0.001</span> / s</dd>
+            </div>
+            <div>
+              <dt>Expected discoveries</dt>
+              <dd><i>λ</i><sub>other</sub><i>τ</i> = <span data-other-fraction>0.6</span> × <span id="window-seconds">10</span> / 600</dd>
+              <dd data-mean>0.010</dd>
+            </div>
+            <div>
+              <dt>No competitor</dt>
+              <dd>e<sup>−<span data-mean>0.010</span></sup></dd>
+              <dd id="no-competitor">99.005%</dd>
+            </div>
+            <div>
+              <dt>Exactly one discovery</dt>
+              <dd><span data-mean>0.010</span> e<sup>−<span data-mean>0.010</span></sup></dd>
+              <dd id="one-discovery">0.990%</dd>
+            </div>
+            <div>
+              <dt>At least one competitor</dt>
+              <dd>1 − e<sup>−<span data-mean>0.010</span></sup></dd>
+              <dd><output for="alice-share competitor-delay" aria-label="Probability of at least one competing block" data-competitor>0.995%</output></dd>
+            </div>
+            <div>
+              <dt>At least two discoveries</dt>
+              <dd>1 − (1 + <span data-mean>0.010</span>) e<sup>−<span data-mean>0.010</span></sup></dd>
+              <dd id="multiple-discoveries">0.00497%</dd>
+            </div>
+          </dl>
+          <p class="small">The first block the other miners find during the delay competes with A. A second discovery could extend that competing block.</p>
+        </div>
+      </details>
+      <p>A can still win the race. Either way, an isolated race between two blocks leaves one stale block.</p>
+      <p>Suppose no miner controls much of the hashrate. Almost the entire network can then find a competitor. If the common propagation delay <i>τ</i> is short compared with the 600-second block interval, races rarely overlap. This gives a simple estimate for the network.</p>
+      <figure id="stale-rate-estimate" class="formula">
+        Network stale rate ≈ <i>τ</i> / 600
+        <figcaption class="small">At <span data-delay>10 s</span>, the estimate is <strong id="simple-rate">1.667%</strong>.</figcaption>
+      </figure>
+    </section>
+
+    <section class="chapter" id="propagation">
+      <h2>Stale rates</h2>
+      <h3>Does the same delay cost everyone equally?</h3>
+      <p>When a large miner finds a block, its own hashrate immediately starts extending it. That leaves less hashrate to find a competitor. How much does this change the stale rate for each miner and for the network?</p>
+      <p>In <a href="https://delvingbitcoin.org/t/propagation-delay-and-mining-centralization-modeling-stale-rates/2110">Antoine Poinsot’s model</a>, everyone publishes immediately, experiences the same delay and mines on the first valid tip they see until another branch has more work. Compare the nine miners below with 100 equal miners at the same delay.</p>
+      <div id="charts" class="lab js-only">
+        <div class="config">
+          <label for="distribution">Hashrate distribution</label>
+          <select id="distribution">
+            <option value="concentrated">Concentrated</option>
+            <option value="equal">Equal miners</option>
+            <option value="custom">Custom</option>
+          </select>
+        </div>
+        <form id="custom" hidden>
+          <label for="shares">Miner shares in percent, separated by commas</label>
+          <div class="entry">
+            <input type="text" id="shares" value="40, 19, 12, 11, 8, 5, 3, 1, 1" aria-describedby="share-error" autocomplete="off" maxlength="650">
+            <button type="submit">Apply</button>
+          </div>
+          <div id="share-error" role="alert"></div>
+        </form>
+        <div id="composition" aria-hidden="true"></div>
+        <div id="mix"></div>
+        <div class="control">
+          <label for="delay">Propagation delay</label>
+          <output for="delay" data-delay>10 s</output>
+          <input id="delay" type="range" min="0" max="20" step="0.1" value="10">
+        </div>
+        <div class="options">
+          <label><input type="checkbox" id="all">Show all miners</label>
+          <label><input type="checkbox" id="samples" disabled>Simulation points</label>
+        </div>
+        <div id="sample-status" class="small" role="status"></div>
+        <figure class="plot" id="stale-chart">
+          <h4>Stale blocks as a share of blocks found</h4>
+          <svg role="img" aria-label="Stale fraction by propagation delay" aria-describedby="stale-values"></svg>
+          <figcaption id="stale-values"></figcaption>
+        </figure>
+        <p id="comparison" class="summary"></p>
+      </div>
+      <noscript>
+        <table class="study-table">
+          <caption>Estimated stale fraction for nine miners with 40%, 19%, 12%, 11%, 8%, 5%, 3%, 1% and 1% of the hashrate.</caption>
+          <thead><tr><th>Delay</th><th>40% miner</th><th>Network</th><th>1% miner</th></tr></thead>
+          <tbody>
+            <tr><th>1 s</th><td>0.072%</td><td>0.128%</td><td>0.202%</td></tr>
+            <tr><th>5 s</th><td>0.360%</td><td>0.638%</td><td>1.007%</td></tr>
+            <tr><th>10 s</th><td>0.718%</td><td>1.271%</td><td>2.007%</td></tr>
+            <tr><th>20 s</th><td>1.429%</td><td>2.528%</td><td>3.985%</td></tr>
+          </tbody>
+        </table>
+      </noscript>
+      <p>The larger miner can build on more of its own discoveries immediately. When it finds a competing block late, it also has a better chance of extending that block before anyone extends the other branch. Both advantages exist even when everyone mines honestly.</p>
+      <details id="derivation">
+        <summary>Deriving the stale block rate</summary>
+        <p id="stale-rate-derivation">For any fraction <i>h</i> of the network hashrate, the probability of finding at least one block during the propagation delay <i>τ</i> is</p>
+        <p class="formula"><i>q</i>(<i>h</i>) = 1 − e<sup>−<i>hτ</i> / 600</sup></p>
+        <p>A miner with share <i>h<sub>i</sub></i> can lose a two-block race in two ways.</p>
+        <p><strong>Before.</strong> Someone else finds a block just before miner <i>i</i> does. The other miners see that earlier block first. Together they have probability 1 − <i>h<sub>i</sub></i> of finding the next block.</p>
+        <p class="formula">P(before) = (1 − <i>h<sub>i</sub></i>) <i>q</i>(1 − <i>h<sub>i</sub></i>)</p>
+        <p><strong>After.</strong> Miner <i>j</i> finds a competing block before receiving <i>i</i>’s block, then extends its own branch. Sum over all other miners.</p>
+        <p class="formula">P(after) = ∑<sub>j ≠ i</sub> <i>h<sub>j</sub> q</i>(<i>h<sub>j</sub></i>)</p>
+        <p>Adding these terms approximates miner <i>i</i>’s stale fraction <i>s<sub>i</sub></i>. It treats the next discovery as decisive and neglects overlap between races. Longer delays make these assumptions less accurate.</p>
+        <p><strong>Hashrate concentration.</strong> Let <i>H</i> = ∑ <i>h<sub>i</sub></i>². This concentration index is the probability that two independent discoveries come from the same miner. It equals 0.01 for 100 equal miners and 0.2326 for the nine-miner example.</p>
+        <p>For short delays, substitute <i>q</i>(<i>h</i>) ≈ <i>hτ</i>/600 into the before and after terms. Their coefficients add up to (1 − <i>h<sub>i</sub></i>)² + <i>H</i> − <i>h<sub>i</sub></i>². Weighting each miner’s stale fraction by its hashrate share gives the network rate <i>s̄</i>.</p>
+        <p class="formula"><i>s<sub>i</sub></i> ≈ (1 − 2<i>h<sub>i</sub></i> + <i>H</i>) <i>τ</i> / 600<br>
+          <i>s̄</i> ≈ (1 − <i>H</i>) <i>τ</i> / 600</p>
+        <p>As each miner’s share gets smaller, <i>H</i> approaches zero. The network estimate then reduces to <i>τ</i> / 600.</p>
+        <p>Assuming equal block rewards, the relative change in revenue per hash is Δ<i>R<sub>i</sub></i> = (<i>s̄</i> − <i>s<sub>i</sub></i>) / (1 − <i>s̄</i>). For short delays the denominator is close to one. Subtracting the two rates gives the first-order approximation</p>
+        <p class="formula">Δ<i>R<sub>i</sub></i> ≈ 2(<i>h<sub>i</sub></i> − <i>H</i>) <i>τ</i> / 600</p>
+        <p>The charts use the exponential expressions. Both versions assume instant communication within a pool, a uniform delay between pools and constant hashrate.</p>
+      </details>
+    </section>
+
+    <section class="chapter" id="revenue">
+      <h2>Revenue</h2>
+      <h3>Who earns more per hash?</h3>
+      <p>Compare the fraction of a miner’s blocks that go stale, <i>s<sub>i</sub></i>, with the network average, <i>s̄</i>. Weight each miner by its share of the hashrate, <i>h<sub>i</sub></i>.</p>
+      <p class="formula"><i>s̄</i> = ∑ <i>h<sub>i</sub> s<sub>i</sub></i></p>
+      <p>With equal block rewards, the miner earns a fraction <i>h<sub>i</sub></i>(1 − <i>s<sub>i</sub></i>)/(1 − <i>s̄</i>) of all accepted rewards. Relative to its hashrate share, the change in revenue per hash is</p>
+      <p class="formula">Δ<i>R<sub>i</sub></i> = (<i>s̄</i> − <i>s<sub>i</sub></i>) / (1 − <i>s̄</i>)</p>
+      <div class="lab js-only">
+        <div class="config">
+          <label for="axis">Plot revenue against</label>
+          <select id="axis"><option value="network">Network stale rate</option><option value="seconds">Propagation delay</option></select>
+        </div>
+        <figure class="plot" id="revenue-chart">
+          <h4>Revenue per hash relative to fair share</h4>
+          <svg role="img" aria-label="Relative revenue per hash" aria-describedby="revenue-values"></svg>
+          <figcaption id="revenue-values"></figcaption>
+        </figure>
+        <div class="control">
+          <label for="revenue-delay">Propagation delay</label>
+          <output for="revenue-delay" data-delay>10 s</output>
+          <input id="revenue-delay" type="range" min="0" max="20" step="0.1" value="10">
+        </div>
+        <p class="small" id="revenue-note"></p>
+        <details id="breakdown">
+          <summary>All miners at this delay</summary>
+          <table class="study-table">
+            <thead><tr><th>Hashrate</th><th>Stale rate</th><th>Reward share</th><th>Revenue change</th></tr></thead>
+            <tbody id="rates"></tbody>
+          </table>
+        </details>
+        <details id="validation">
+          <summary>Compare the model with 6,000 simulated years</summary>
+          <p>Each delay has 1,000 independent runs of 365 days in <a href="https://github.com/darosior/miningsimulation">Antoine’s simulator</a> with the nine-miner distribution. Enable simulation points to see the means as open circles on the charts. The table gives approximate 95% confidence intervals for those means.</p>
+          <p>For each run we weight miners’ stale fractions by their configured shares and compute the relative revenue change above. This separates propagation effects from luck in finding blocks.</p>
+          <label for="metric">Compare</label>
+          <select id="metric">
+            <option value="network">Network stale rate</option>
+            <option value="stale-0">40% miner · stale rate</option>
+            <option value="stale-7">1% miner · stale rate</option>
+            <option value="revenue-0">40% miner · revenue</option>
+            <option value="revenue-7">1% miner · revenue</option>
+          </select>
+          <table class="study-table">
+            <thead><tr><th>Delay</th><th>Model</th><th>Simulation</th><th>± 95% margin</th></tr></thead>
+            <tbody id="runs"></tbody>
+          </table>
+          <p class="small">The interval measures sampling uncertainty only. The model can differ systematically from the simulation, especially as overlapping races become more common. <a href="./propagation-sample.json">Download the results</a>.</p>
+        </details>
+      </div>
+      <noscript><p>At 10 seconds in the nine-miner example, the 40% miner earns about 0.56% more per hash than its proportional share. The 1% miner earns 0.74% less.</p></noscript>
+      <p>Small differences matter when costs consume most of the reward. At a 2% profit margin, a 0.5% revenue loss cuts profit by a quarter if costs stay fixed.</p>
+      <div class="lab js-only">
+        <div class="control">
+          <label for="margin">Starting profit margin</label>
+          <output id="margin-label" for="margin">2%</output>
+          <input type="range" min="1" max="10" step="0.5" value="2" id="margin">
+        </div>
+        <table class="study-table" id="profits">
+          <caption></caption><thead></thead><tbody></tbody>
+        </table>
+        <p class="small">Profit change equals relative revenue change divided by the starting margin. This illustration assumes a fixed total reward budget after difficulty adjusts, constant costs and no pool fees.</p>
+      </div>
+      <p>That gap gives miners a reason to direct hashrate to larger pools, even without any difference in connection speed. Fees, payout terms and delays inside a pool can change the decision.</p>
+      <p id="concentration">A lower stale rate alone doesn’t tell us whether blocks traveled faster. At the same delay, a more concentrated network can have fewer stale blocks while small miners earn less per hash. <span class="js-only">Try switching between <a href="#charts">Equal miners and Concentrated</a> without moving the delay slider.</span></p>
+    </section>
+
+    <section class="chapter" id="history">
+      <h2>Mainnet</h2>
+      <h3>What have Bitcoin nodes actually seen?</h3>
+      <p>In May 2023, a <a href="https://bitcoincore.org/en/2024/10/08/disclose-large-inv-to-send/">Bitcoin Core bug</a> slowed block relay. The time for half of the reachable nodes in one measurement to announce a block rose from under a second to over five seconds.</p>
+      <p>For May 3–10, <a href="https://b10c.me/observations/15-inv-to-send-queue/">0xB10C’s 2025 report</a> counted 8.84 stale blocks per 1,000 active-chain blocks, compared with 0.73 per 1,000 over heights 800,000 to 899,999. We don’t know how much hashrate those reachable nodes represent.</p>
+      <figure class="history lab">
+        <h4>Recorded stale blocks per 1,000 active-chain blocks</h4>
+        $history_plot
+        <figcaption class="small">Each bar covers 10,000 block heights. Dates mark the <a href="https://bluematt.bitcoin.ninja/2016/07/07/relay-networks/">Relay Network and FIBRE</a>, the <a href="https://bitcoincore.org/en/2016/08/23/release-0.13.0/">compact block release</a> and the May 2023 slowdown. The <a href="https://github.com/bitcoin-data/stale-blocks/tree/ab7ebc10ced218ef84a2f5ac8770b1fcd7fc410b">May 2026 dataset</a> includes reports with only a hash or header. Coverage varies over time.</figcaption>
+      </figure>
+      <p>The original report counted ten stale blocks that week. In 2026, researchers <a href="https://github.com/bitcoin-data/stale-blocks/commit/ddba8a4c503338151633134e657efb7fd25c85a5">recovered another header</a> at height 789,038 from Namecoin. That brought the count to eleven for the same week. The comparison period also gained reports, from 73 to 84 in 100,000 blocks.</p>
+      <p>To interpret a rise in stale rates as slower propagation, we need comparable coverage and a stable distribution of hashrate. Partitions, withheld blocks and changes in who reports a fork can also move the count. How can an ordinary node learn about more of the branches it missed?</p>
+    </section>
+
+    <section class="chapter" id="proposal">
+      <h2>Proposal</h2>
+      <h3>How stale tip relay works</h3>
+      <p><a href="https://github.com/bitcoin/bips/blob/master/bip-0332.md">BIP 332</a> proposes an optional Bitcoin message called <code>staletip</code>. A peer sends the headers of a recent competing branch and can offer to serve the block at its tip.</p>
+      <p>Say your node follows A and then A2. A peer tells it about B, which shares a parent with A. From your node’s perspective, B is a <em>stale tip</em>.</p>
+      <figure class="fork-map">
+        <fieldset>
+          <legend class="fr-sr-only">What does your node know about B?</legend>
+          <div class="choices">
+            <label><input type="radio" name="state" value="unknown" aria-describedby="caption-unknown">Before relay</label>
+            <label><input type="radio" name="state" value="header" aria-describedby="caption-header" checked>Header only</label>
+            <label><input type="radio" name="state" value="block" aria-describedby="caption-block">Full block</label>
+          </div>
+        </fieldset>
+        <svg viewBox="0 0 480 132" role="img" aria-labelledby="tree-title">
+          <title id="tree-title">Your node’s view of the fork. Its active chain runs from P to A to A2.</title>
+          <defs>
+            <pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse">
+              <circle cx="4" cy="4" r=".95" fill="var(--life-dot)"/>
+            </pattern>
+            <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="6" height="6" fill="var(--paper)"/>
+              <path d="M0 0V6" stroke="var(--accent)" stroke-width="3" opacity=".35"/>
+            </pattern>
+          </defs>
+          <rect width="480" height="132" fill="url(#dots)"/>
+          <path d="M54 66H104L138 32H292" fill="none" stroke="var(--ink-muted)" stroke-width="2"/>
+          <g fill="var(--ink)">
+            <rect x="32" y="48" width="40" height="36"/>
+            <rect x="164" y="14" width="36" height="36"/>
+            <rect x="260" y="14" width="36" height="36"/>
+          </g>
+          <g text-anchor="middle" font-family="var(--font-mono)" font-size="17" font-weight="600" fill="var(--paper)">
+            <text x="52" y="72">P</text>
+            <text x="182" y="38">A</text>
+            <text x="278" y="38">A2</text>
+          </g>
+          <text class="map-label" x="318" y="38" fill="var(--ink)">Active chain</text>
+          <g class="branch">
+            <path d="M104 66L138 100H164" fill="none" stroke="var(--accent)" stroke-width="2"/>
+            <rect class="stale" x="165" y="83" width="34" height="34" stroke="var(--accent)" stroke-width="2" fill="url(#hatch)"/>
+            <text class="letter" x="182" y="106" text-anchor="middle" font-family="var(--font-mono)" font-weight="600" font-size="17" fill="var(--accent-ink)">B</text>
+            <text class="map-label" x="222" y="106" fill="var(--accent-ink)">Stale tip</text>
+          </g>
+        </svg>
+        <figcaption class="small">
+          <span id="caption-unknown" class="unknown">Your node knows about A and A2. It has yet to hear about B.</span>
+          <span id="caption-header" class="header">Your node can check B’s proof of work from its header. It still needs the full block to check the transactions.</span>
+          <span id="caption-block" class="block">Your node requests B separately and can now check its transactions. A2 still leads in cumulative proof of work.</span>
+        </figcaption>
+      </figure>
+      <p>One message can describe several headers. Count unique block hashes, and keep header-only observations separate from fully validated blocks. As more peers relay stale tips, your node may see more of them even if propagation stays the same.</p>
+      <div class="study-links">
+        <a href="https://delvingbitcoin.org/t/propagation-delay-and-mining-centralization-modeling-stale-rates/2110">How propagation affects stale rates</a>
+        <a href="https://groups.google.com/g/bitcoindev/c/AwOPNxF15mU">Follow the bitcoin-dev discussion</a>
+      </div>
+    </section>
+    <section class="chapter" id="experiment">
+      <h2>Experiment</h2>
+      <p><strong>Should nodes download stale blocks early?</strong> If B’s branch overtakes A2, a node that already has B can switch sooner. Could that head start make it more profitable for B’s miner to keep mining on the shorter branch?</p>
+      <p>Fork Race starts with two competing blocks. In the reference experiment, a miner with 30% of the hashrate earned more by switching immediately than by following any of the <a href="./fork-race/#persistence">three persistence rules</a>. Early downloads narrowed the gap. How much that matters depends on how close the miner is to breaking even.</p>
+      <div class="study-links">
+        <a class="replay-link" href="./fork-race/">Explore the mining simulation</a>
+        <a href="./fork-race/#thresholds">Compare break-even points</a>
+        <a href="./fork-race/#replay">Replay a fork</a>
+      </div>
+    </section>
+  </main>
+  <footer class="page-footer" id="footer">
+    <a href="https://github.com/pseudoramdom/miningsimulation/tree/fork-race-pseudoramdom">Source code</a>
+  </footer>
+</body>
+</html>

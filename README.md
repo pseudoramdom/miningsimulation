@@ -2,11 +2,12 @@
 
 This branch also contains [Fork Race](fork-race/README.md), a separate
 experiment on stale-tip relay and mining incentives. Read the
-[study results](fork-race/experiments/relay-incentives/RESULTS.md) or
-[reproduce the experiments](fork-race/experiments/relay-incentives/README.md).
-The [MIT grant](LICENSE) covers pseudoramdom's original Fork Race
-contributions only. It excludes the upstream simulator and shared
-random number generator.
+[study results](fork-race/experiments/relay-incentives/RESULTS.md),
+[reproduce the experiments](fork-race/experiments/relay-incentives/README.md)
+or [build the stale tip relay site](staletip/README.md).
+The [MIT grant](LICENSE) covers pseudoramdom's original Fork Race and
+Stale Tip Relay contributions only. It excludes the upstream simulator
+and shared random number generator.
 
 The instructions below describe the original propagation simulator.
 

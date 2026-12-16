@@ -1,8 +1,8 @@
 License scope
 
 The MIT License below covers only the original code and documentation
-contributed by pseudoramdom for Fork Race (fork-race/)
-and its build and test scripts.
+contributed by pseudoramdom for Fork Race (fork-race/), the Stale Tip
+Relay website (staletip/) and their build and test workflows.
 
 This grant excludes code and materials from other authors, including
 when compiled or bundled with these contributions.

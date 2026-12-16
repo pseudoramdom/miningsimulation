@@ -1,0 +1,75 @@
+:root {
+  --wordmark-width: 12.3125rem;
+  --wordmark-mobile-width: 8.5rem;
+  --duration-wordmark-step: 375ms;
+  --duration-glider: 1800ms;
+}
+
+.wordmark-glider {
+  width: 13.25%;
+  overflow: hidden;
+  /* Center the initial 3×3 glider in the 4×4 animation window. */
+  translate: -25% -12.5%;
+}
+
+.wordmark-type {
+  width: 85%;
+  overflow: hidden;
+}
+
+.wordmark-life {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wordmark:is(:hover, :focus-visible) {
+    & .wordmark-glider > g {
+      animation: glide var(--duration-glider) steps(4) infinite;
+    }
+
+    & .wordmark-rest {
+      display: none;
+    }
+
+    & .wordmark-life {
+      display: inline;
+      animation: wordmark-life calc(var(--frames) * var(--duration-wordmark-step)) steps(var(--frames)) infinite;
+      animation-delay: calc(-1 * var(--start, 0) * var(--duration-wordmark-step));
+    }
+  }
+}
+
+@keyframes glide {
+  to { transform: translateX(-400%); }
+}
+
+@keyframes wordmark-life {
+  to { transform: translateX(calc(-100% * var(--frames))); }
+}
+
+.wordmark {
+  display: inline-flex;
+  justify-content: space-between;
+  align-items: center;
+  width: var(--wordmark-width);
+  height: var(--space-8);
+  color: var(--ink);
+  margin-right: auto;
+}
+.relay-home {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-muted);
+  text-decoration: none;
+  min-height: var(--space-10);
+}
+.relay-home:hover { color: var(--accent-ink); }
+
+@media (width < 42rem) {
+  .wordmark { width: var(--wordmark-mobile-width); }
+  .relay-home { gap: var(--space-1); font-size: var(--text-xs); }
+}
+@media (width < 23rem) {
+  .header-inner:has(.relay-home) { gap: var(--space-1); }
+}
