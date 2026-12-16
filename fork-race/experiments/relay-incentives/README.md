@@ -105,3 +105,85 @@ Intervals are blank when this count is below 30, one draw exceeds 10% of
 the absolute contribution, or all seed means coincide. These safeguards
 can flag poor support but cannot detect paths the sample missed. The exact
 frequency interval is available for ordinary draws only.
+
+## Scheduled-fork experiment
+
+```sh
+python3 persistence.py /tmp/fork-sample /tmp/fork-persistence
+```
+
+The reference is Bob, Alice and Charlie in a forwarding line with 30%,
+35% and 35% hashpower. Only Bob starts with B. Alice publishes A2 at
+two seconds, followed by random discoveries. All three nodes participate.
+A hop takes 100 ms, validation 50 ms and a missing body one second unless
+varied. The deficit limit is one block. `open` means no deadline, `tie`
+finishes an existing tie and `strict` follows the active tip at expiry.
+
+The timing grid keeps the published one-hour cutoff and covers seven
+download delays and four deadlines for each timed strategy. The one-hour
+hashpower grid spans 26–52% in percentage points, splitting the remainder
+equally. The `raw` group runs ordinary million-fork replications. The
+`horizon` group compares one, two and six hours on matched seeds at 30%.
+All timed rules use 60 seconds outside the timing grid.
+
+The separate `root` cohort uses six hours and predetermined brackets near
+the five [instantaneous thresholds](../../docs/model.md#break-even-points).
+Linear interpolation estimates the unique rising zero on each grid. No
+absolute root is assumed for the strict rule. Six-hour payoff and rescue
+differences at 30% also give reward thresholds directly. If B is worth
+$\rho$, add $(\rho-1)W$ to D and $(1-p)(\rho-1)W$ to M, where W is the
+paired change in B’s acceptance probability and p is Bob’s hash fraction.
+
+`thresholds.csv` records headers minus downloads, in percentage points of
+hashpower or multiples of the usual reward. Positive shifts mean earlier
+break-even with downloads. Approximate percentile intervals resample
+entire matched seed curves 2,000 times. Unbracketed roots, insufficient
+support and ambiguous crossings have explicit status. Intervals quantify
+sampling error within the fixed design. They exclude interpolation error,
+alternative model assumptions and adjustments for multiple comparisons.
+`rewards.csv` revalues the same forks without changing discovery or relay.
+
+## Equal-work experiment
+
+```sh
+python3 equal_work.py /tmp/fork-sample /tmp/fork-equal
+```
+
+Remove the scheduled child. Keep the same line, unit rewards and no
+deadline. `a` follows first-seen with A first. `own` prefers Bob’s own
+tip with A first. `b` follows first-seen with B first. Use the switch
+policy to isolate tie behavior. All miners still publish their blocks.
+
+`preference.csv` measures how downloads change the value of a tie choice.
+Subtract the switching miner’s downloads-minus-headers payoff in `a`
+from the corresponding payoff under `own`. Comparing `b` against `a`
+instead measures the effect of arrival order. The separate `delta` rows
+in `summary.csv` describe persistence after displacement.
+
+The one-hour timing grid varies worker submission and job delivery
+independently. `long` uses six hours. `raw` uses ordinary one-hour draws.
+Both use zero worker delays. Cross-condition intervals use paired
+differences between matched master-seed means. A blank interval flags
+limited support. Zero observed differences in one arm still leave open
+the possibility of rarer outcomes.
+
+## Network and adoption experiment
+
+```sh
+python3 network.py /tmp/fork-sample /tmp/fork-network
+```
+
+Use no deadline, a one-block deficit limit and unit rewards. `child`
+and `equal` compare the scheduled A2 and a natural tie over one hour.
+`long` checks four scheduled-child networks over six hours. `cached`
+gives everyone B initially. Later descendants still require delivery.
+`private` connects Bob and Charlie over a 10 ms private link. Announcing,
+fetching and serving are separate roles. Excluding Bob from public stale
+announcements still allows ordinary announcements and the external source.
+
+The nine-miner tree and its complete graph use the same hashpower vector.
+In `contrasts.csv` other three-miner networks are compared with the line
+and the nine-miner mesh is compared with the tree. The private-minus-line
+contrast of `delta` estimates how private access changes the *incremental*
+benefit of public downloads to persistence. The two underlying gaps show
+what each strategy earns in each network.
