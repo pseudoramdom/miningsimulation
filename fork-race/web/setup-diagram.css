@@ -1,0 +1,218 @@
+.sd-scene {
+  display: grid;
+  grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+  overflow: hidden;
+  border: 1px solid var(--rule-strong);
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.sd-panel {
+  min-width: 0;
+  margin: 0;
+  padding: 18px clamp(15px, 2vw, 28px) 15px;
+}
+
+.sd-fork {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--rule-strong);
+}
+
+.sd-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+}
+
+.sd-panel .sd-head h2 {
+  font: 650 15px/1.3 var(--font-sans);
+  letter-spacing: -0.025em;
+  margin: 0;
+  color: var(--ink);
+}
+
+.sd-head > span {
+  font: 500 11px/1.4 var(--font-sans);
+  color: var(--ink-muted);
+}
+
+.sd-fork-plot {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  min-height: 138px;
+}
+
+.sd-fork-plot svg {
+  height: 144px;
+  overflow: visible;
+}
+
+.sd-scheduled { stroke-dasharray: 4 5; }
+.sd-block[data-scheduled="true"] rect {
+  fill: var(--paper);
+  stroke: var(--ink-muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+.sd-block[data-scheduled="true"] .block-label { fill: var(--ink); }
+.sd-block-caption {
+  text-anchor: middle;
+  font: 550 13px var(--font-sans);
+  fill: var(--ink-soft);
+  stroke: var(--paper);
+  stroke-width: 4;
+  paint-order: stroke;
+}
+.sd-block.on-b .sd-block-caption { fill: var(--accent-ink); }
+
+.sd-network { display: flex; flex-direction: column; }
+.sd-network-plot {
+  position: relative;
+  flex: 0 0 auto;
+  margin: auto 0;
+  isolation: isolate;
+}
+
+.sd-aggregate { border-radius: 6px; background: var(--paper-sunk); box-shadow: inset 0 0 0 1px var(--rule); }
+.sd-aggregate .sd-miner strong, .sd-aggregate .sd-holding { background: var(--paper-sunk); }
+
+.sd-links {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.sd-links line, .sd-links path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.4;
+}
+.sd-direct, .sd-peer { stroke: var(--ink-faint); }
+.sd-links .sd-source-link { stroke: var(--ink-muted); stroke-dasharray: 3 4; }
+
+.sd-miner {
+  position: absolute;
+  transform: translateX(-50%);
+  text-align: center;
+  line-height: 1;
+  pointer-events: none;
+}
+.sd-circle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  margin: -21px auto 4px;
+  border: 1.5px solid var(--ink-muted);
+  border-radius: 50%;
+  background: var(--paper-sunk);
+  color: var(--ink);
+  font: 500 12px/1 var(--font-mono);
+}
+.sd-target .sd-circle { border-color: var(--accent); background: var(--accent); color: var(--paper); }
+.sd-miner[data-private="true"] .sd-circle { outline: 2px dashed var(--hue-tip); outline-offset: 2px; }
+.sd-miner strong, .sd-holding {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding-inline: 3px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: var(--paper);
+  pointer-events: auto;
+}
+.sd-miner strong { color: var(--ink); font: 650 13px/1.25 var(--font-sans); }
+.sd-holding { color: var(--ink-soft); font: 450 11px/1.5 var(--font-sans); }
+.sd-target .sd-holding { color: var(--accent-ink); }
+.sd-circle { pointer-events: auto; }
+.sd-source {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 3px 7px;
+  border: 1px dashed var(--ink-muted);
+  border-radius: 3px;
+  background: var(--paper);
+  color: var(--ink-soft);
+  font: 550 10px/1.2 var(--font-sans);
+  white-space: nowrap;
+}
+
+.sd-panel .sd-caption {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink-soft);
+  font: 450 12px/1.5 var(--font-sans);
+}
+.sd-caption strong { font-weight: 650; }
+.sd-exceptions p { margin: 4px 0 0; color: var(--ink-soft); font: 450 12px/1.5 var(--font-sans); overflow-wrap: anywhere; }
+.sd-exceptions strong { font-weight: 600; }
+.sd-roster { margin: 5px 0 0; color: var(--ink-soft); font-size: 11px; }
+.sd-roster summary { width: fit-content; padding: 3px 0; cursor: pointer; font-weight: 600; }
+.sd-roster summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sd-roster summary span { font-weight: 450; }
+.sd-roster ul { margin: 6px 0 0; padding-left: 1.2em; overflow-wrap: anywhere; color: var(--ink-soft); line-height: 1.6; }
+
+.sd-timing {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 28px;
+  margin: 0;
+  padding: 10px clamp(15px, 2vw, 28px);
+  border-top: 1px solid var(--rule);
+  background: var(--paper-sunk);
+  font: 500 12px/1.5 var(--font-sans);
+}
+.sd-timing > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.sd-timing dt { color: var(--ink-muted); }
+.sd-timing dd { margin: 0; color: var(--ink); font: 500 12px/1.5 var(--font-mono); }
+
+.sd-many { grid-template-columns: minmax(0, 1fr); }
+.sd-many .sd-fork {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+  border-right: 0;
+  border-bottom: 1px solid var(--rule-strong);
+}
+.sd-many .sd-fork .sd-head { flex-direction: column; }
+.sd-many .sd-fork-plot { min-height: 0; }
+.sd-many .sd-fork-plot svg { height: 118px; }
+.sd-many .sd-network-plot { margin-block: 12px; }
+
+@media (max-width: 720px) {
+  .sd-scene { grid-template-columns: minmax(0, 1fr); }
+  .sd-fork, .sd-many .sd-fork { display: flex; gap: 0; align-items: stretch; border-right: 0; border-bottom: 1px solid var(--rule-strong); }
+  .sd-many .sd-fork .sd-head { flex-direction: row; }
+  .sd-panel { padding: 13px 15px; }
+  .sd-fork-plot { min-height: 0; }
+  .sd-fork-plot svg { height: 132px; }
+  .sd-network-plot { margin-top: 7px; }
+  .sd-timing { display: grid; gap: 4px; padding: 10px 15px; }
+  .sd-timing > div { justify-content: space-between; }
+}
+
+@media (max-width: 380px) {
+  .sd-panel { padding-inline: 10px; }
+  .sd-head { gap: 3px 7px; }
+  .sd-miner strong { font-size: 12px; }
+  .sd-holding { font-size: 10px; }
+}
+
+@media (forced-colors: active) {
+  .sd-links line, .sd-links path { stroke: CanvasText; }
+  .sd-target .sd-circle { border-width: 3px; }
+}

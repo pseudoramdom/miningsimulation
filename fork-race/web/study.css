@@ -1,0 +1,127 @@
+::selection { background: var(--selection); }
+html { background: var(--paper); scrollbar-color: var(--rule-strong) var(--paper); }
+a { color: var(--accent-ink); text-underline-offset: .18em; text-decoration-thickness: 1px; }
+a:hover { text-decoration-color: var(--accent-line); }
+input[type=range] { accent-color: var(--accent); cursor: pointer; }
+button { transition: background-color var(--duration-fast) ease, color var(--duration-fast) ease; }
+.header-inner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: min(100% - 2 * var(--gutter), var(--wide));
+  padding-block: var(--space-6);
+  margin: auto;
+}
+.site-title {
+  margin-right: auto;
+  color: var(--ink);
+  font: 550 var(--text-result)/var(--leading-snug) var(--font-serif);
+  letter-spacing: var(--tracking-tight);
+  text-decoration: none;
+}
+.site-title:hover { color: var(--accent-ink); }
+.race-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-7);
+  margin-block: var(--space-2) var(--space-6);
+  border-bottom: 1px solid var(--rule);
+  font: 500 var(--text-base)/var(--leading-ui) var(--font-sans);
+}
+.race-nav a {
+  color: var(--ink-muted);
+  text-decoration: none;
+  padding-block: var(--space-3);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.race-nav a:hover { color: var(--ink); }
+.race-nav a[aria-current] { color: var(--accent-ink); border-color: var(--accent); }
+html:has(.race-site) { scrollbar-gutter: stable; }
+.race-site { --wide: 61rem; }
+.race-site #main {
+  width: min(100% - 2 * var(--gutter), var(--wide));
+  margin-inline: auto;
+}
+.race-heading { padding-top: var(--space-6); }
+.race-site #main > section { scroll-margin-top: 20rem; }
+.race-site #main > section:focus { outline: none; }
+.fork-diagram {
+  display: block;
+  width: 100%;
+  fill: var(--ink);
+  font: 550 17px var(--font-sans);
+  background-image: radial-gradient(var(--life-dot) 1px, transparent 1.2px);
+  background-size: 10px 10px;
+}
+.fork-link { fill: none; stroke: var(--ink-muted); stroke-width: 2; }
+.fork-link.to-b { stroke: var(--accent); }
+.on-b { fill: var(--accent); }
+.block-label {
+  font: 600 17px var(--font-mono);
+  text-anchor: middle;
+  fill: var(--paper);
+}
+@media (forced-colors: active) {
+  .fork-diagram {
+    forced-color-adjust: none;
+    background-image: none;
+    --paper: Canvas;
+    --ink: CanvasText;
+    --ink-muted: CanvasText;
+    --ink-soft: CanvasText;
+    --accent: CanvasText;
+    --accent-ink: CanvasText;
+    --rule: Canvas;
+  }
+  .fork-diagram .rp-mining { stroke: Highlight; }
+}
+.site-header .theme-toggle { border: 0; background: none; min-height: 0; padding: 0; }
+.site-header .theme-toggle:hover { background: var(--paper-sunk); }
+.race-heading h1 {
+  margin: 0;
+  color: var(--ink);
+  font: 500 var(--text-title)/var(--leading-tight) var(--font-serif);
+  letter-spacing: var(--tracking-tight);
+  text-wrap: balance;
+}
+.editor-heading p {
+  margin: var(--space-4) 0 0;
+  font: var(--text-lede)/1.42 var(--font-serif);
+  color: var(--ink-muted);
+  text-wrap: pretty;
+}
+#frOffsetField { display: flex; gap: var(--space-3); align-items: center; margin-bottom: var(--space-4); flex-wrap: wrap; }
+#frOffset { max-width: 10rem; padding-inline: var(--space-2); }
+#frOffsetNote { color: var(--ink-muted); }
+.experiment-editor, .rr-page, .rr-extra {
+  width: 100%;
+  padding-inline: 0;
+  padding-top: 0;
+}
+#controlsTitle {
+  margin: 0;
+  font: 550 clamp(1.625rem, 3vw, 2.25rem)/1.18 var(--font-serif);
+  letter-spacing: var(--tracking-tight);
+  text-wrap: balance;
+}
+.editor-heading p { margin-bottom: var(--space-6); max-width: 61ch; }
+.experiment-editor h2, .rr-page h2 { font: 550 var(--text-lede)/1.25 var(--font-serif); letter-spacing: var(--tracking-tight); color: var(--ink); }
+.editor-run #frRun { font-size: var(--text-base); letter-spacing: normal; border-radius: var(--radius-sm); }
+.experiment-editor .fr-help { color: var(--ink-muted); }
+@media (width < 42rem) {
+  .race-nav {
+    font-size: var(--text-sm);
+    gap: clamp(var(--space-3), 5vw, var(--space-6));
+    margin-block: var(--space-1) var(--space-5);
+  }
+  .header-inner { flex-wrap: wrap; gap: var(--space-3); padding-block: var(--space-4); }
+}
+@media (width < 23rem) {
+  .race-nav { font-size: var(--text-xs); gap: var(--space-3); flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+#frOffsetField label { text-transform: none; }

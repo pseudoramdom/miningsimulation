@@ -1,0 +1,221 @@
+/* Self-hosted, latin subset, variable. All licensed under the SIL OFL 1.1. */
+
+@font-face {
+  font-family: "Newsreader";
+  src: url("./fonts/newsreader.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Newsreader";
+  src: url("./fonts/newsreader-italic.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("./fonts/instrument-sans.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("./fonts/instrument-sans-italic.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("./fonts/jetbrains-mono.woff2") format("woff2");
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+/*
+ * Design tokens. Components use these, never raw values.
+ * Every color is a light-dark() pair driven by color-scheme, which follows
+ * the system unless <html data-theme> forces one.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Surfaces: warm paper in light, warm charcoal in dark. */
+  --paper: light-dark(oklch(98.4% 0.005 85), oklch(17.6% 0.005 60));
+  --paper-sunk: light-dark(oklch(96.2% 0.007 80), oklch(21% 0.006 60));
+  --rule: light-dark(oklch(90% 0.008 80), oklch(28.5% 0.006 60));
+  --rule-strong: light-dark(oklch(82% 0.01 80), oklch(36% 0.007 60));
+
+  /* Ink */
+  --ink: light-dark(oklch(23% 0.012 55), oklch(92% 0.008 80));
+  --ink-soft: light-dark(oklch(34% 0.012 55), oklch(84% 0.008 80));
+  --ink-muted: light-dark(oklch(50% 0.012 60), oklch(68% 0.008 75));
+  --ink-faint: light-dark(#756f69, #8e8984);
+
+  /* Accent: a burnt sienna. */
+  --accent: light-dark(oklch(52% 0.135 42), oklch(75% 0.115 55));
+  --accent-ink: light-dark(oklch(45% 0.12 42), oklch(80% 0.1 58));
+  --accent-wash: color-mix(in oklch, var(--accent) 8%, transparent);
+  --selection: color-mix(in oklch, var(--accent) 24%, transparent);
+  --accent-line: light-dark(#c17a54, #c8895e);
+  --map-line: light-dark(#b9afa6, #63574e);
+  --life-dot: light-dark(#d7d2cc, #413b37);
+  --life-fade: light-dark(#e9e1d9, #342e29);
+  --life-trail: light-dark(#ded0c8, #534238);
+
+  /* Callout hues */
+  --hue-note: var(--accent);
+  --hue-tip: light-dark(oklch(50% 0.1 155), oklch(76% 0.1 155));
+  --hue-important: light-dark(oklch(50% 0.13 300), oklch(76% 0.1 300));
+  --hue-warning: light-dark(oklch(49% 0.13 70), oklch(80% 0.12 75));
+  --hue-caution: light-dark(oklch(52% 0.16 25), oklch(74% 0.13 25));
+
+  /* Type families */
+  --font-serif: "Newsreader", "Iowan Old Style", Georgia, serif;
+  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* Type scale */
+  --text-2xs: 0.75rem;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-map-focus: 0.9375rem;
+  --text-base: 1rem;
+  --text-summary: 1.0625rem;
+  --text-row: 1.1875rem;
+  --text-result: 1.25rem;
+  --text-search: 1.4375rem;
+  --text-prose: clamp(1.125rem, 1.07rem + 0.25vw, 1.25rem);
+  --text-lede: clamp(1.25rem, 1.15rem + 0.45vw, 1.5rem);
+  --text-title: clamp(2.125rem, 1.6rem + 2.2vw, 3.25rem);
+
+  --leading-tight: 1.12;
+  --leading-snug: 1.35;
+  --leading-ui: 1.5;
+  --leading-prose: 1.62;
+
+  --tracking-tight: -0.018em;
+  --tracking-label: 0.01em;
+
+  /* Spacing: 4px base */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-7: 1.75rem;
+  --space-8: 2rem;
+  --space-9: 2.25rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-14: 3.5rem;
+  --space-16: 4rem;
+  --space-20: 5rem;
+  --space-24: 6rem;
+
+  /* Layout. The prose measure sits centered inside the wide frame, so
+     content on every page shares the same left edge. */
+  --measure: 39rem;
+  --wide: 52rem;
+  --gutter: clamp(1.25rem, 5vw, 2.5rem);
+  --rail: calc((var(--wide) - var(--measure)) / 2);
+  --life-mobile-button-width: 2.375rem;
+  --life-mobile-button-height: 2.1875rem;
+
+  --radius-sm: 4px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --duration-fast: 120ms;
+  --duration: 200ms;
+  --duration-slow: 360ms;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* ----- Theme toggle: one icon morphing between sun and moon ----- */
+
+.theme-toggle {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin-inline-start: var(--space-1);
+  border-radius: 50%;
+  color: var(--ink-muted);
+  transition: color var(--duration-fast) ease, background-color var(--duration-fast) ease;
+
+  &:hover {
+    color: var(--ink);
+    background: var(--paper-sunk);
+  }
+
+  &:active svg {
+    transform: scale(0.9);
+  }
+
+  & svg {
+    overflow: visible;
+    transition: transform var(--duration) var(--ease-out);
+  }
+
+  & .theme-icon-core {
+    transform-origin: center;
+    transition: r var(--duration-slow) var(--ease-out);
+  }
+
+  & .theme-icon-cutout {
+    transition: cx var(--duration-slow) var(--ease-out), cy var(--duration-slow) var(--ease-out);
+  }
+
+  & .theme-icon-rays {
+    transform-origin: 12px 12px;
+    transition: opacity var(--duration) ease, transform var(--duration-slow) var(--ease-out);
+  }
+}
+
+:root:not(.js) .theme-toggle {
+  visibility: hidden;
+}
+
+@media (width < 26rem) {
+  .theme-toggle {
+    width: var(--space-6);
+    margin-inline-start: 0;
+  }
+}
+
+/* Dark: the rays tuck away and a cutout turns the sun into a crescent.
+   Written twice: once for a forced theme, once for the system preference. */
+:root[data-theme="dark"] .theme-toggle {
+  & .theme-icon-core { r: 8px; }
+  & .theme-icon-cutout { cx: 17px; cy: 7px; }
+  & .theme-icon-rays { opacity: 0; transform: rotate(-45deg) scale(0.6); }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .theme-toggle {
+    & .theme-icon-core { r: 8px; }
+    & .theme-icon-cutout { cx: 17px; cy: 7px; }
+    & .theme-icon-rays { opacity: 0; transform: rotate(-45deg) scale(0.6); }
+  }
+}

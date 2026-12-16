@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>
+    document.documentElement.classList.add("js");
+    try {
+      const theme = localStorage.getItem("theme");
+      if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="./theme.css">
+  <title>Mining Simulation</title>
+  <link rel="stylesheet" href="./fork-race.css">
+  <link rel="stylesheet" href="./controls.css">
+  <link rel="stylesheet" href="./setup-diagram.css">
+  <link rel="stylesheet" href="./results.css">
+  <link rel="stylesheet" href="./study.css">
+  <script src="./fork-race-browser.js" defer></script>
+  <script src="./setup-diagram.js" defer></script>
+  <script src="./fork-race.js" defer></script>
+  <script src="./theme.js" defer></script>
+  <script src="./navigation.js" defer></script>
+</head>
+<body class="race-site">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="site-title" href="#controls">Mining Simulation</a>
+      <button class="theme-toggle" type="button" aria-label="Dark theme" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+  <mask id="theme-moon-mask"><rect width="24" height="24" fill="#fff"/><circle class="theme-icon-cutout" cx="24" cy="4" r="9" fill="#000"/></mask>
+  <circle class="theme-icon-core" cx="12" cy="12" r="5" fill="currentColor" mask="url(#theme-moon-mask)"/>
+  <g class="theme-icon-rays" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
+    <path d="M12 1.5v2M12 20.5v2M22.5 12h-2M3.5 12h-2M19.4 4.6l-1.4 1.4M6 18l-1.4 1.4M19.4 19.4L18 18M6 6L4.6 4.6"/>
+  </g>
+</svg></button>
+    </div>
+  </header>
+  <noscript><p>Enable JavaScript to run the simulator.</p></noscript>
+  <main id="main" tabindex="-1">
+    <header class="race-heading">
+      <h1 id="studyTitle">Fork Race</h1>
+      <nav class="race-nav" aria-label="Fork Race">
+        <a class="nav-controls" href="#controls">Experiment</a>
+        <a id="navResults" href="#results" hidden>Results</a>
+      </nav>
+    </header>
+    <section id="controls" aria-labelledby="controlsTitle" hidden>
+    <form id="frForm" class="experiment-editor" novalidate>
+      <div class="editor-heading">
+        <h2 id="controlsTitle" tabindex="-1">Set up an experiment</h2>
+        <p>Compare staying and switching under stale header relay and stale block relay.</p>
+      </div>
+      <fieldset id="frFields">
+        <legend class="fr-sr-only">Fork race configuration</legend>
+        <span id="frTimeUnit" hidden>Enter the time in seconds.</span>
+        <div class="editor-launch">
+          <div class="editor-preset">
+            <label for="frPreset">Experiment preset <span id="frPresetState" hidden>Edited</span></label>
+            <div class="editor-preset-picker">
+              <select id="frPreset" aria-describedby="frPresetHelp">
+                <optgroup label="Research settings · direct sampling">
+                  <option value="reference">Strict deadline · 6 hours</option>
+                  <option value="resolve-tie">Resolve a tie · 6 hours</option>
+                  <option value="no-deadline">No deadline · 6 hours</option>
+                  <option value="equal-work">Equal work · prefer own block</option>
+                </optgroup>
+                <optgroup label="Original study">
+                  <option value="preview" selected>Study preview · 10,000 forks</option>
+                  <option value="published">Main experiment · 1,000,000 forks</option>
+                  <option value="short">Short persistence · 3 seconds</option>
+                  <option value="slow">Slow downloads · 5 seconds</option>
+                  <option value="instant">Instant propagation</option>
+                </optgroup>
+                <optgroup label="Replay a single fork">
+                  <option value="example">A race against the deadline</option>
+                </optgroup>
+                <optgroup label="Start with three miners">
+                  <option value="simple">Simple three-miner race</option>
+                  <option value="threshold">Hashpower and extra mining time</option>
+                </optgroup>
+                <optgroup label="Keep your miners and target">
+                  <option value="current">Equal-work fork</option>
+                  <option value="uncached">Only the target has B</option>
+                  <option value="behind">Target starts one block behind</option>
+                  <option value="controlled">Schedule A2 after a tie</option>
+                  <option value="collector">One miner collects stale blocks</option>
+                  <option value="private">Private relay comparison</option>
+                  <option value="multihop">Multi-hop fork relay</option>
+                </optgroup>
+              </select>
+              <button type="button" id="frResetPreset">Reset preset</button>
+            </div>
+          </div>
+          <div class="editor-run">
+            <p class="editor-run-size"><strong id="frPreviewForks">10,000 forks</strong><span id="frPlan">1 configuration</span></p>
+            <button class="primary" id="frRun" type="submit">Run experiment</button>
+            <p id="frInputError" class="fr-error" role="alert" hidden></p>
+          </div>
+        </div>
+        <p class="editor-preset-help" id="frPresetHelp" role="status"></p>
+        <section class="editor-primary" aria-labelledby="frSettingsTitle">
+          <h2 id="frSettingsTitle">Strategy, rewards and timing</h2>
+          <div class="control-group-body editor-quick">
+              <div class="field editor-rule">
+                <label for="frPersistenceRule">Persistence rule</label>
+                <select id="frPersistenceRule" aria-describedby="frPersistenceRuleHelp">
+                  <option value="strict">Strict deadline</option>
+                  <option value="resolve-tie">Resolve a tie</option>
+                  <option value="unlimited">No deadline</option>
+                </select>
+                <span class="fr-help" id="frPersistenceRuleHelp" aria-live="polite"></span>
+              </div>
+              <div class="field editor-rule">
+                <label for="frBlockReward">Reward for B (ρ)</label>
+                <div class="editor-input"><input id="frBlockReward" type="number" min="0" max="1000000" step="any" value="1" aria-describedby="frBlockRewardHelp"><span aria-hidden="true">×</span></div>
+                <span class="fr-help" id="frBlockRewardHelp">At 2×, the original B pays twice the usual reward if accepted. All other blocks, including B’s children, pay one unit each.</span>
+              </div>
+              <div class="field editor-value">
+                <label for="frFetch">Block download time</label>
+                <div class="editor-input"><input id="frFetch" type="number" min="0" max="86400" step="0.001" value="1" aria-describedby="frFetchHelp frTimeUnit"><span aria-hidden="true">s</span></div>
+                <button class="editor-override" type="button" id="frFetchCompared" hidden></button>
+                <span class="fr-help" id="frFetchHelp">Time to fetch a missing block. Stale block relay lets miners start the download before the branch leads.</span>
+              </div>
+              <div class="field editor-value" id="frPersistenceField">
+                <label for="frPersistence">Extra mining time</label>
+                <div class="editor-input"><input id="frPersistence" type="number" min="0" max="86400" step="0.001" value="60" aria-describedby="frPersistenceHelp frTimeUnit"><span aria-hidden="true">s</span></div>
+                <button class="editor-override" type="button" id="frPersistenceCompared" hidden></button>
+                <span class="fr-help" id="frPersistenceHelp">The clock starts when B first falls behind. The reference run uses 60 seconds. Set 0 to switch immediately.</span>
+              </div>
+              <div class="field editor-value">
+                <label for="frRuns">Forks per setup</label>
+                <div class="editor-input"><input id="frRuns" type="number" min="1" max="1000000" step="1" value="10000" aria-describedby="frRunsHelp"></div>
+                <span class="fr-help" id="frRunsHelp">Each comparison uses the same discoveries. More forks help reveal rare differences.</span>
+              </div>
+              <div class="field editor-value">
+                <label for="frSeed">Random seed</label>
+                <div class="editor-input"><input id="frSeed" type="text" inputmode="numeric" value="1" autocomplete="off" aria-describedby="frSeedHelp"></div>
+                <span class="fr-help" id="frSeedHelp">Keep the seed fixed to reuse the same mining discoveries.</span>
+              </div>
+          </div>
+        </section>
+        <div id="frOffsetField" hidden>
+          <label for="frOffset">First trial index</label>
+          <input type="number" id="frOffset" min="0" max="999999" value="0" aria-describedby="frOffsetNote">
+          <span id="frOffsetNote">Trial numbering starts at zero. Set this to 0 to start at the beginning of the seed.</span>
+        </div>
+        <div id="frSetupDiagram"></div>
+        <div class="editor-layout">
+          <div>
+          <section class="editor-miners" aria-labelledby="frMinersHeading">
+            <div class="editor-miner-title">
+              <h2 id="frMinersHeading">Who is mining?</h2>
+              <button type="button" id="frAddMiner"><span aria-hidden="true">＋</span> Add miner</button>
+            </div>
+            <p id="frRaceContext">The target mined B. All other miners start on the public branch.</p>
+            <div class="editor-table-wrap">
+              <table class="editor-miner-table">
+                <caption class="editor-miner-caption">Shares must total 100%. Public relay enables stale-tip announcements.</caption>
+                <thead><tr><th scope="col">Study miner</th><th scope="col">Hashpower</th><th scope="col">Starts on</th><th scope="col">Has checked B</th><th scope="col">Public relay</th><th scope="col" data-private-column hidden>Private group</th><th scope="col"><span class="fr-sr-only">Remove miner</span></th></tr></thead>
+                <tbody id="frMinerRows"></tbody>
+              </table>
+            </div>
+            <div class="editor-miner-footer"><span id="frTargetNote"></span><span>Total <strong id="frTotal">100%</strong></span></div>
+          </section>
+          <section class="editor-section" id="frRelayOptions" aria-labelledby="frNetworkTitle">
+            <h2 id="frNetworkTitle">Network and relay</h2>
+            <div class="control-group-body">
+              <div class="field">
+                <label for="frNetworkModel">Network delivery</label>
+                <select id="frNetworkModel"><option value="direct">Direct delivery baseline</option><option value="forwarding">Peer-to-peer forwarding</option><option value="compare">Compare both delivery models</option></select>
+                <span class="fr-help" id="frNetworkHelp">Every newly mined block goes straight to every other miner.</span>
+              </div>
+              <div class="fr-network-options" id="frNetworkOptions" hidden>
+                <p class="fr-notice" id="frNetworkResetNote" role="status" hidden></p>
+                <div class="field"><label for="frPeerLayout">Miner connections</label><select id="frPeerLayout"><option value="line">Line · neighboring miners</option><option value="ring">Ring · line with the ends connected</option><option value="complete">Complete · every miner connected</option></select></div>
+                <p class="fr-help" id="frPeerDescription"></p>
+                <details class="fr-peer-map"><summary id="frPeerMapSummary">See peer connections</summary><dl id="frPeerMap"></dl></details>
+                <div class="field">
+                  <label for="frSkipEqualWorkFetch">When a neighboring block ties the tip</label>
+                  <select id="frSkipEqualWorkFetch"><option value="fetch">Download the block</option><option value="skip">Keep only the header</option></select>
+                  <span class="fr-help">This affects regular block delivery. Stale-tip and private relay can still supply the block.</span>
+                </div>
+                <div class="field"><label for="frStaleSource">Who hears about B from the outside relay?</label><select id="frStaleSource"></select><span class="fr-help">This relay has B but does no mining. Only miners with public relay enabled use its announcements.</span></div>
+              </div>
+              <details class="fr-advanced fr-body-roles" id="frBodyRoles">
+                <summary>Advanced relay settings</summary>
+                <p class="fr-help">With stale block relay, all participants download available stale blocks by default. With peer forwarding, they can also share blocks they hold.</p>
+                <label class="fr-check-label"><input id="frCustomFetch" type="checkbox">Limit who downloads early</label>
+                <label class="fr-check-label" id="frServeOption"><input id="frCustomServe" type="checkbox">Limit who shares blocks</label>
+                <table id="frRoleTable" hidden>
+                  <thead><tr><th scope="col">Public relay participant</th><th scope="col">Download</th><th scope="col" id="frServeHeading">Share</th></tr></thead>
+                  <tbody id="frRoleRows"></tbody>
+                </table>
+                <p id="frRoleEmpty" class="fr-help" hidden>Select public relay participants in the miner list above.</p>
+                <label class="fr-check-label"><input id="frShowOrdinary" type="checkbox" aria-describedby="frOrdinaryHelp">Show ordinary relay as a control</label>
+                <p class="fr-help" id="frOrdinaryHelp">Ordinary relay disables stale tip announcements. You can show or hide this comparison without rerunning the experiment. The JSON download always includes it.</p>
+              </details>
+              <label class="fr-check-label"><input id="frPrivateEnabled" type="checkbox" aria-controls="frPrivateOptions">Add a private relay group</label>
+              <div class="fr-private-options" id="frPrivateOptions" hidden>
+                <h3>Private relay group</h3>
+                <p class="fr-help">Choose two or more miners in the table above. They share full blocks as soon as they receive them, including B. Each member still checks every block.</p>
+                <div class="field">
+                  <label for="frPrivatePropagation">Block delivery within the group (seconds)</label>
+                  <input id="frPrivatePropagation" type="number" min="0" max="86400" step="0.001" value="0.01">
+                </div>
+                <label class="fr-check-label"><input id="frComparePrivate" type="checkbox">Compare with and without this private group</label>
+                <p class="fr-help">Use the same discoveries twice to isolate the effect of private delivery.</p>
+              </div>
+            </div>
+          </section>
+          </div>
+          <div>
+            <section class="editor-section" id="frStartingOptions" aria-labelledby="frPolicyTitle">
+              <h2 id="frPolicyTitle">When does the miner switch?</h2>
+              <div class="control-group-body">
+                <div class="field">
+                  <label for="frDeficit">Starting position of block B</label>
+                  <select id="frDeficit" aria-describedby="frForkHelp">
+                    <option value="0">Tied with A</option>
+                    <option value="1">One block behind A2</option>
+                    <option value="controlled">Tied until A2 arrives on schedule</option>
+                  </select>
+                  <span class="fr-help" id="frForkHelp"></span>
+                </div>
+                <div class="field" id="frFirstSeenField">
+                  <label for="frFirstSeen">Which block did the target see first?</label>
+                  <select id="frFirstSeen">
+                    <option value="b">B · its own block</option>
+                    <option value="a">A · the public block</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="frTiePolicy">Target’s choice at equal work</label>
+                  <select id="frTiePolicy" aria-describedby="frTiePolicyHelp">
+                    <option value="first-seen">First seen</option>
+                    <option value="own-block-first">Prefer own block</option>
+                  </select>
+                  <span class="fr-help" id="frTiePolicyHelp" aria-live="polite"></span>
+                </div>
+                <div class="field editor-value" id="frPublicChildField" hidden>
+                  <label for="frPublicChild">Time until A2</label>
+                  <div class="editor-input"><input id="frPublicChild" type="number" min="0" max="86400" step="0.001" value="2" disabled aria-describedby="frChildHelp frTimeUnit"><span aria-hidden="true">s</span></div>
+                  <span class="fr-help" id="frChildHelp">Miners can exchange blocks during the tie. Random discoveries start after A2.</span>
+                </div>
+              <div class="field editor-value">
+                <label for="frMaxDeficit">Maximum deficit</label>
+                <div class="editor-input"><input id="frMaxDeficit" type="number" min="0" max="100" value="1" aria-describedby="frMaxDeficitHelp"><span id="frDeficitUnit">block</span></div>
+                <span class="fr-help" id="frMaxDeficitHelp">All three rules give up on B if it falls more than this many blocks behind.</span>
+              </div>
+              <div class="field editor-value">
+                <label for="frSubmitDelay">Block submission delay</label>
+                <div class="editor-input"><input id="frSubmitDelay" type="number" min="0" max="86400" step="0.001" value="0" aria-describedby="frSubmitDelayHelp frTimeUnit"><span aria-hidden="true">s</span></div>
+                <span class="fr-help" id="frSubmitDelayHelp">Time from a worker finding a block to its pool receiving it. Supplied blocks are already at the pool.</span>
+              </div>
+              <div class="field editor-value">
+                <label for="frJobSwitch">Job switch delay</label>
+                <div class="editor-input"><input id="frJobSwitch" type="number" min="0" max="86400" step="0.001" value="0" aria-describedby="frJobSwitchHelp frTimeUnit"><span aria-hidden="true">s</span></div>
+                <span class="fr-help" id="frJobSwitchHelp">Time from the pool sending a new job to its workers starting on it.</span>
+              </div>
+              <div class="field editor-value">
+                <label for="frHorizon">Simulation duration</label>
+                <div class="editor-input"><input id="frHorizon" type="number" min="1" max="86400" value="3600" aria-describedby="frHorizonHelp frTimeUnit"><span aria-hidden="true">s</span></div>
+                <span class="fr-help" id="frHorizonHelp">Stop generating new blocks after this long. Pending messages can still arrive.</span>
+              </div>
+              </div>
+            </section>
+            <section class="editor-section" aria-labelledby="frTimingTitle">
+              <h2 id="frTimingTitle">How fast do blocks travel?</h2>
+              <div class="control-group-body">
+              <div class="field editor-value">
+                <label for="frPropagation" id="frPropagationLabel">New block delivery</label>
+                <div class="editor-input"><input id="frPropagation" type="number" min="0" max="86400" step="0.001" value="0.1" aria-describedby="frPropagationHelp frTimeUnit"><span aria-hidden="true">s</span></div>
+                <span class="fr-help" id="frPropagationHelp">How long a newly mined block takes to reach another miner.</span>
+              </div>
+              <div class="field editor-value">
+                <label for="frStaleHeader" id="frStaleHeaderLabel">Stale-tip announcement</label>
+                <div class="editor-input"><input id="frStaleHeader" type="number" min="0" max="86400" step="0.001" value="0.1" aria-describedby="frStaleHeaderHelp frTimeUnit"><span aria-hidden="true">s</span></div>
+                <span class="fr-help" id="frStaleHeaderHelp">Time to learn that a competing block exists. The header alone cannot validate it.</span>
+              </div>
+              <div class="field editor-value">
+                <label for="frValidation">Block validation</label>
+                <div class="editor-input"><input id="frValidation" type="number" min="0" max="86400" step="0.001" value="0.05" aria-describedby="frValidationHelp frTimeUnit"><span aria-hidden="true">s</span></div>
+                <span class="fr-help" id="frValidationHelp">Time to check each block once the miner has its data and has validated its parent.</span>
+              </div>
+              </div>
+            </section>
+          </div>
+        </div>
+        <section class="editor-section" id="frCompare" aria-labelledby="frCompareTitle">
+          <h2 id="frCompareTitle">Compare different conditions</h2>
+          <p class="fr-help">Choose which values to vary. Each list replaces its single setting above. The experiment runs every combination.</p>
+          <div id="frSweepDimensions"></div>
+          <p class="fr-help" id="frHashSweepHelp" hidden>Other miners’ shares scale with the target’s hashpower to keep the total at 100%.</p>
+        </section>
+      </fieldset>
+    </form>
+    </section>
+    <section id="results" aria-label="Experiment results" hidden>
+      <div class="rr-extra">
+      <div class="fr-job" id="frJob" hidden>
+        <div class="fr-job-line">
+          <strong id="frProgressLabel"></strong>
+          <button type="button" id="frCancel">Cancel run</button>
+        </div>
+        <progress id="frProgress" max="1" value="0" aria-label="Completed forks"></progress>
+        <div class="fr-job-times"><span id="frElapsed"></span><span id="frRemaining"></span></div>
+        <p id="frJobError" class="fr-error" role="alert" hidden></p>
+      </div>
+      </div>
+<div class="rr-page">
+  <div class="rr-meta">
+    <p class="rr-status" id="frHeaderStatus" role="status">Ready</p>
+    <button id="frDownload" class="rr-download" type="button" disabled>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 3v11m-4-4 4 4 4-4M4 15v5h16v-5"/></svg>
+      Download JSON
+    </button>
+  </div>
+</div>
+      <div class="rr-extra">
+        <details id="fullReport" open hidden>
+          <summary>Inspect block shares, timing and uncertainty</summary>
+          <div id="forkRaceView" class="fork-app fr-workspace">
+      <section class="fr-chart-panel" aria-labelledby="frChartHeading">
+        <div class="fr-chart-heading">
+          <div>
+            <h3 id="frChartHeading">What changes with stale block relay?</h3>
+            <p class="fr-help" id="frChartMeaning">Compare stale block relay with stale header relay using the same discoveries in each trial.</p>
+          </div>
+          <div class="field fr-metric-field">
+            <label for="frMetric">Comparison</label>
+            <select id="frMetric">
+              <option value="incentive">Effect of stale block relay</option>
+              <option value="advantage">Staying versus switching</option>
+            </select>
+          </div>
+        </div>
+        <div class="fr-chart-controls" id="frChartControls" hidden>
+          <div class="field"><label for="frRewardBasis">Count rewards from</label><select id="frRewardBasis"><option value="total">Initial and new blocks</option><option value="new">New blocks only</option></select></div>
+          <div class="field" id="frMeasureField" hidden><label for="frMeasure">Chart measure</label><select id="frMeasure"><option value="blocks">Accepted target blocks</option><option value="share">Target block share</option><option value="target_value_difference">Reward value</option><option value="marginal_share_incentive">Marginal share incentive</option></select></div>
+          <div class="field" id="frAxisField"><label for="frAxis">Compare across</label><select id="frAxis"><option value="hashrate">Target hashpower</option><option value="fetchMs">Block download time</option><option value="persistenceMs">Extra mining time</option><option value="privateRelay">Private relay group</option><option value="networkModel">Network delivery</option></select></div>
+          <div id="frFilters" class="fr-filters"></div>
+        </div>
+        <div class="fr-legend" id="frLegend"></div>
+        <div class="fr-chart" id="frChart" aria-describedby="frChartNote">
+          <div class="fr-empty">
+            <h3>Compare a fork, then explore the conditions</h3>
+            <p>Choose a preset or adjust the miners, then run the experiment.</p>
+          </div>
+        </div>
+        <p class="fr-chart-note" id="frChartNote">Accepted blocks are shown per 10,000 supplied forks. Each trial starts with a fork already present; this is not a measure of long-run profitability.</p>
+      </section>
+
+      <p class="fr-result-summary" id="frSummary">No results yet.</p>
+      <p class="fr-notice" id="frRareNotice" hidden></p>
+
+      <section class="fr-results-panel" id="frResultsPanel" hidden aria-labelledby="frResultsHeading">
+        <div class="fr-results-heading">
+          <h3 id="frResultsHeading">Configuration results</h3>
+          <p class="fr-help" id="frResultsUnits">Accepted target blocks per 10,000 supplied forks; reward-share changes in percentage points. Intervals are approximate 95% sampling intervals.</p>
+        </div>
+        <div class="fr-table-scroll" tabindex="0" aria-label="Configuration results table, scroll horizontally for all columns">
+          <table class="fr-results-table">
+            <thead><tr>
+              <th scope="col">Configuration</th><th scope="col">Network delivery</th><th scope="col">Hashpower</th><th scope="col">Download time</th><th scope="col">Persistence</th><th scope="col">Private group</th>
+              <th scope="col" id="frOrdinaryColumn" hidden>Stay − switch<br>Ordinary relay</th><th scope="col">Stay − switch<br>Stale header relay</th><th scope="col">Stay − switch<br>Stale block relay</th><th scope="col">Gap change<br>Accepted blocks</th><th scope="col">Gap change<br>Block share</th>
+              <th scope="col">Trials with changed<br>extra block rewards</th><th scope="col">Unresolved trials</th>
+            </tr></thead>
+            <tbody id="frResultsBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="fr-detail-panel" id="frDetail" hidden aria-labelledby="frDetailHeading">
+        <div class="fr-results-heading">
+          <h3 id="frDetailHeading">Configuration details</h3>
+          <p class="fr-help" id="frDetailDescription"></p><div class="fr-result-miners" id="frResultMiners" aria-label="Miner shares in this configuration"></div>
+          <p class="fr-help" id="frDetailNetwork"></p>
+          <p class="fr-help" id="frDetailRoles"></p>
+        </div>
+        <div class="fr-table-scroll" tabindex="0" aria-label="Selected configuration cases">
+          <table class="fr-cases-table">
+            <thead><tr><th scope="col">Relay</th><th scope="col">Mining policy</th><th scope="col">Target accepted blocks<br>per 10,000 forks</th><th scope="col">Target block share</th><th scope="col">Initial block rescued</th><th scope="col">Initial block undecided</th><th scope="col">Unresolved trials</th></tr></thead>
+            <tbody id="frDetailBody"></tbody>
+          </table>
+        </div>
+        <section id="frDisplacement">
+          <div class="fr-results-heading">
+            <h3>Did the target face a stronger branch?</h3>
+            <p class="fr-help">Each paired fork appears once. Each group contributes to the change in the block-count gap. The four contributions add up to the total change per 10,000 forks.</p>
+          </div>
+          <div class="fr-table-scroll" tabindex="0" aria-label="Displacement groups">
+            <table class="fr-cases-table fr-displacement-table"><thead><tr><th scope="col">Target displaced under</th><th scope="col">Paired forks</th><th scope="col">Contribution<br>blocks / 10,000 forks</th></tr></thead><tbody id="frDisplacementBody"></tbody></table>
+          </div>
+        </section>
+        <details class="fr-network-details" id="frSwitchDetails">
+          <summary>Displacement and worker switch times</summary>
+          <p class="fr-help">First displacement is measured from the start of the trial. Lower-work time counts time the target’s workers mine on a parent below their node’s validated tip, including ordinary job delay. At the first stronger child, the model records who holds the target’s initial block. Switch time weights each miner’s first job on the child or a descendant by its hashpower and includes trials where every miner switched.</p>
+          <div class="fr-table-scroll" tabindex="0" aria-label="Timing by relay mode and mining policy">
+            <table class="fr-cases-table"><thead><tr><th scope="col">Relay / policy</th><th scope="col">Displaced forks</th><th scope="col">First displacement</th><th scope="col">Time on lower-work jobs</th><th scope="col">Hashpower holding target’s block<br>at first child</th><th scope="col">Hashpower-weighted switch time</th></tr></thead><tbody id="frSwitchBody"></tbody></table>
+          </div>
+        </details>
+        <div class="fr-outcomes-heading">
+          <div><h3>Compare matched outcomes</h3><p class="fr-help">Each difference uses trials with the outcome in both cases. Negative values indicate faster switching, earlier convergence or less stale work.</p></div>
+          <div class="field">
+            <label for="frOutcomeComparison">Compare outcomes</label>
+            <select id="frOutcomeComparison">
+              <option value="blocks_headers">Block relay − header relay</option>
+              <option value="blocks_off" hidden disabled>Block relay − ordinary relay</option>
+              <option value="headers_off" hidden disabled>Header relay − ordinary relay</option>
+              <option value="persist_honest">Stay − switch</option>
+            </select>
+          </div>
+        </div>
+        <div class="fr-table-scroll" tabindex="0" aria-label="Paired convergence and stale work outcomes">
+          <table class="fr-cases-table fr-outcomes-table">
+            <thead><tr><th scope="col">Case</th><th scope="col">Convergence difference</th><th scope="col">Trials that converged</th><th scope="col">Weighted worker switch difference</th><th scope="col">Trials where all miners switched</th><th scope="col">New stale-block difference<br>per 10,000 matched forks</th><th scope="col">Trials resolved at the end</th></tr></thead>
+            <tbody id="frOutcomeBody"></tbody>
+          </table>
+        </div>
+        <details class="fr-network-details">
+          <summary>Accepted, stale and unresolved work in each case</summary>
+          <p class="fr-help">Work counts exclude the supplied initial blocks and are scaled per 10,000 forks. Unresolved work has not been classified as accepted or stale. Network settlement excludes policy timers; queue drain includes them.</p>
+          <div class="fr-table-scroll" tabindex="0" aria-label="Per-case network outcomes">
+            <table class="fr-cases-table"><thead><tr><th scope="col">Relay / policy</th><th scope="col">New accepted blocks</th><th scope="col">New stale blocks</th><th scope="col">New unresolved blocks</th><th scope="col">Network settled</th><th scope="col">Event queue drained</th></tr></thead><tbody id="frNetworkBody"></tbody></table>
+          </div>
+        </details>
+      </section>
+
+      <details class="fr-method">
+        <summary>What this experiment can tell us</summary>
+        <p>The target can keep mining its branch after a stronger validated branch displaces it. The persistence rule and maximum deficit determine when to stop. Miners publish blocks as soon as their workers submit them.</p>
+        <p>Subtract the reward for switching from the reward for staying under each policy. Then subtract the gap under stale header relay from the gap under stale block relay. A positive change favors staying, even if switching still pays more.</p>
+        <p>The direct-delivery baseline sends new blocks to every miner and gives prior stale-header knowledge no separate timing benefit. Peer-to-peer forwarding follows the configured miner connections: blocks normally travel onward after adoption, with early announcements for extensions of the active tip. A stronger block whose parent is already known arrives with its data, leaving only missing earlier blocks to download. Equal-work blocks can be downloaded one hop without onward forwarding, including the target’s own block at the start. Missing blocks are fetched in parallel from peers that have them; each uses the configured download delay.</p>
+        <p>Public stale-tip relay starts with the initial competing block, supplied by an external non-mining source. Its connections are separate from the miners’ relay support. In the forwarding model, supporting peers continue announcing new competing blocks. An optional private group shares full blocks over direct links with a fixed delivery delay. These are simplified delivery models, without bandwidth contention, fees, or difficulty adjustment. The direct baseline is retained so changes in the forwarding assumptions can be measured.</p>
+        <p>Block share divides the target’s accepted block count by all accepted blocks across the trials. Reward value also accounts for how much B pays. The marginal share incentive subtracts the target’s hashpower fraction of the change in total reward value from its own change in value. These conditional results cannot establish long-run profitability.</p>
+        <p>Unresolved forks contribute only their shared accepted prefix. Convergence differences compare trials that converged in both cases; stale-work differences compare trials resolved in both. The counts show which trials are excluded. A zero observed difference is not proof of no effect, especially when few trials change. Sweeps explore assumptions; their intervals do not account for searching many configurations. Fields absent from older results are labeled “Not recorded.”</p>
+      </details>
+          </div>
+        </details>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

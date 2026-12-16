@@ -1,0 +1,35 @@
+.rr-page, .rr-extra {
+  max-width: 1440px;
+  margin-inline: auto;
+  padding-inline: clamp(22px, 5.56vw, 80px);
+}
+.rr-page {
+  padding-top: 32px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.rr-page h2, .rr-page h3, .rr-page p { margin: 0; }
+.rr-page h2, .rr-page h3 { text-transform: none; color: inherit; }
+.rr-page .rr-meta, .rr-status, .rr-download {
+  display: flex;
+  align-items: center;
+}
+.rr-meta { justify-content: space-between; gap: 16px; }
+.rr-status {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.rr-status { gap: 12px; flex-wrap: wrap; color: var(--ink-muted); font-size: 14px; line-height: 20px; }
+.rr-page button.rr-download {
+  min-height: 40px; padding: 2px 0; border: 0; background: transparent;
+  color: var(--accent); font: inherit; font-size: 15px; font-weight: 600;
+}
+.rr-page button.rr-download { flex: none; gap: 8px; }
+.rr-page button.rr-download:hover:enabled { text-decoration: underline; }
+.rr-extra:last-child { padding-bottom: 40px; }
+#fullReport > summary { color: var(--accent); padding: 13px 0; font-size: 15px; font-weight: 550; cursor: pointer; }
+@media (max-width: 760px) {
+  .rr-page { padding-top: 24px; }
+  .rr-status { gap: 3px 8px; font-size: 12px; }
+  .rr-meta { flex-wrap: wrap; gap: 4px 10px; }
+}
