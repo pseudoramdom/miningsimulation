@@ -3,3 +3,7 @@
 /test-calibration
 __pycache__/
 *.pyc
+dist/
+standalone/
+node_modules/
+fork-race-vps.tar.gz
