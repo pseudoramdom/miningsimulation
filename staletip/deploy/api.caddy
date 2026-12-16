@@ -1,0 +1,35 @@
+http://staletip-api.pseudoramdom.com {
+	@signet {
+		method GET
+		path /signet/api/state /signet/api/stream /signet/api/export
+	}
+	handle @signet {
+		uri strip_prefix /signet
+		reverse_proxy 127.0.0.1:8767 {
+			header_up Host 127.0.0.1:8767
+			header_up -Origin
+			header_up -Cf-Access-*
+			header_up -Authorization
+			header_up -Cookie
+		}
+	}
+
+	@testnet5 {
+		method GET
+		path /testnet5/api/state /testnet5/api/stream /testnet5/api/export
+	}
+	handle @testnet5 {
+		uri strip_prefix /testnet5
+		reverse_proxy 127.0.0.1:8768 {
+			header_up Host 127.0.0.1:8768
+			header_up -Origin
+			header_up -Cf-Access-*
+			header_up -Authorization
+			header_up -Cookie
+		}
+	}
+
+	handle {
+		respond 404
+	}
+}

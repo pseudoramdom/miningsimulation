@@ -1,13 +1,42 @@
-"""Assemble the overview and browser simulator."""
+"""Assemble the overview, browser simulator and read-only observer dashboards."""
 
+import argparse
 from pathlib import Path
 import shutil
 from string import Template
+import subprocess
+from tempfile import TemporaryDirectory
 
 
 ROOT = Path(__file__).resolve().parent
 SIM = ROOT.parent / "fork-race" / "dist"
 OUT = ROOT / "dist"
+LAB_REPOSITORY = "https://github.com/pseudoramdom/staletip-lab.git"
+LAB_COMMIT = "20fb7af6b1248a9803e7a5a04678f9317f6612bc"
+
+
+def fetch_lab(directory):
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=directory, text=True).strip()
+
+    git("init", "--quiet")
+    git("fetch", "--quiet", "--depth=1", "--no-tags", LAB_REPOSITORY, LAB_COMMIT)
+    if git("rev-parse", "FETCH_HEAD") != LAB_COMMIT:
+        raise RuntimeError("Unexpected staletip-lab revision")
+    git("checkout", LAB_COMMIT, "--", "LICENSE", "relay_lab/static")
+
+
+def copy_dashboards(lab):
+    static = lab / "relay_lab" / "static"
+    files = [static / name for name in ("index.html", "app.js", "style.css", "theme.css", "theme.js")]
+    files.extend(static.glob("fonts/*.woff2"))
+    files.extend(static.glob("fonts/*-LICENSE.txt"))
+    for network in ("signet", "testnet5"):
+        target = OUT / network
+        (target / "fonts").mkdir(parents=True)
+        shutil.copyfile(lab / "LICENSE", target / "LICENSE.txt")
+        for source in files:
+            shutil.copyfile(source, target / source.relative_to(static))
 
 
 def element(page, opening, closing):
@@ -43,7 +72,7 @@ def history_plot():
     return "".join(svg)
 
 
-def build():
+def build(lab):
     study = (SIM / "index.html").read_text()
     header = (ROOT / "fork-header.html").read_text().strip()
     home = Template((ROOT / "index.html").read_text()).substitute(
@@ -62,9 +91,18 @@ def build():
     shutil.copytree(SIM, OUT / "fork-race")
     (OUT / "fork-race" / "index.html").write_text(study)
     (OUT / "index.html").write_text(home)
-    for name in ("brand.css", "home.css", "home.mjs", "propagation.mjs", "propagation-sample.json", "favicon.svg"):
+    for name in ("brand.css", "home.css", "home.mjs", "propagation.mjs", "propagation-sample.json", "favicon.svg", "_headers"):
         shutil.copyfile(ROOT / name, OUT / name)
+    copy_dashboards(lab)
 
 
 if __name__ == "__main__":
-    build()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--lab", type=Path, help="Use a local staletip-lab checkout instead of fetching the pinned commit")
+    args = parser.parse_args()
+    if args.lab:
+        build(args.lab)
+    else:
+        with TemporaryDirectory() as directory:
+            fetch_lab(directory)
+            build(Path(directory))

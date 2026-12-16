@@ -1,0 +1,68 @@
+name: Stale tip relay
+
+on:
+  push:
+    branches: [fork-race-pseudoramdom]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staletip-production
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Compile the browser engine and package the site
+        run: |
+          docker build -f fork-race/Dockerfile --target web-export --output type=local,dest=fork-race/dist .
+          python3 staletip/build.py
+      - name: Test the engine and site
+        run: |
+          npm install --no-save --package-lock=false playwright@1.65.0
+          npx playwright install --with-deps chromium
+          clang++ -O3 -std=c++20 fork-race/fork_race.cpp -o fork-race/fork-race
+          clang++ -O2 -std=c++20 fork-race/tests/test_fork_race.cpp -o fork-race/test-fork-race
+          fork-race/test-fork-race
+          clang++ -O3 -std=c++20 fork-race/tests/test_calibration.cpp -o fork-race/test-calibration
+          fork-race/test-calibration
+          python3 -m unittest discover -s fork-race/tests -p 'test_*.py'
+          python3 fork-race/experiments/baseline/reproduce.py --traces-only
+          python3 -m http.server 8793 --bind 127.0.0.1 --directory staletip/dist &
+          trap 'kill "$!"' EXIT
+          node fork-race/tests/test_engine.mjs
+          node fork-race/tests/test_wasm.mjs
+          node --test staletip/test-worker.mjs
+          node staletip/test.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: staletip
+          path: staletip/dist/
+          if-no-files-found: error
+
+  deploy:
+    needs: build
+    if: vars.STALETIP_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: staletip
+          path: staletip/dist/
+      - name: Deploy the tested site
+        run: npx --yes wrangler@4.158.0 deploy --config staletip/wrangler.jsonc --message "${{ github.sha }}"
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: "false"

@@ -1,0 +1,20 @@
+{
+  "name": "staletip-pseudoramdom-com",
+  "main": "./worker.mjs",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  "secrets": {
+    "required": ["STALETIP_ACCESS_CLIENT_ID", "STALETIP_ACCESS_CLIENT_SECRET"]
+  },
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "staletip.pseudoramdom.com", "custom_domain": true }
+  ],
+  "assets": {
+    "directory": "./dist",
+    "run_worker_first": ["/signet/api/*", "/testnet5/api/*"],
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none"
+  }
+}

@@ -13,6 +13,9 @@ async function checkLicenses(page) {
     }
     const license = await readFile(new URL("../LICENSE", import.meta.url), "utf8");
     assert.equal(await notice("fork-race/LICENSE.txt"), license);
+    const lab = await notice("signet/LICENSE.txt");
+    assert.match(lab, /MIT License[\s\S]*Staletip Lab contributors/);
+    assert.equal(await notice("testnet5/LICENSE.txt"), lab);
     for (const font of ["Instrument-Sans", "Newsreader", "JetBrains-Mono"]) {
         assert.match(await notice("fork-race/fonts/" + font + "-LICENSE.txt"), /SIL OPEN FONT LICENSE/);
     }
@@ -113,6 +116,44 @@ async function checkPropagation(page) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 }
 
+async function checkObservers(page) {
+    const unexpected = [];
+    const tip = height => page.locator("#summary").getByText(String(height), {exact: true});
+    await page.route("**/api/**", async route => {
+        const request = route.request();
+        const url = new URL(request.url());
+        const path = /^\/(signet|testnet5)\/api\/(state|stream)$/.exec(url.pathname);
+        if (request.method() !== "GET" || url.origin !== new URL(home).origin || !path) {
+            unexpected.push(request.method() + " " + url.href);
+            return route.abort();
+        }
+        const snapshot = height => ({
+            session: {network: path[1], observer: true},
+            nodes: [{id: "A", name: "A", running: true, height, mode: "blocks", peers: []}],
+        });
+        if (path[2] === "state") return route.fulfill({json: snapshot(100)});
+        await tip(100).waitFor();
+        return route.fulfill({
+            contentType: "text/event-stream",
+            body: `retry: 60000\nevent: state\ndata: ${JSON.stringify(snapshot(101))}\n\n`,
+        });
+    });
+    for (const name of ["Signet", "Testnet5"]) {
+        const url = new URL(name.toLowerCase() + "/", home);
+        await page.getByRole("link", {name, exact: true}).click();
+        await page.waitForURL(url.href);
+        await tip(101).waitFor();
+        assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+        assert.equal(await page.getByRole("link", {name, exact: true}).getAttribute("aria-current"), "page");
+        assert.equal(await page.locator("a[download]").evaluate(link => link.href), new URL("api/export", url).href);
+        assert.equal(await page.locator('[data-lifecycle]:visible, [data-action="clear-events"]:visible, [data-action="add-node"]:visible').count(), 0);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    }
+    await page.getByRole("link", {name: "Stale tip relay", exact: true}).click();
+    await page.waitForURL(home);
+    assert.deepEqual(unexpected, []);
+}
+
 const browser = await chromium.launch();
 try {
     for (const width of [390, 1360]) {
@@ -126,6 +167,10 @@ try {
         assert.equal(await page.locator("h1").innerText(), "Stale tip relay");
         assert.equal(await page.locator("#proposal a").first().getAttribute("href"),
             "https://github.com/bitcoin/bips/blob/master/bip-0332.md");
+        for (const name of ["Signet", "Testnet5"]) {
+            const link = page.getByRole("link", {name, exact: true});
+            assert.equal(await link.getAttribute("href"), "./" + name.toLowerCase() + "/");
+        }
         for (const state of ["unknown", "block", "header"]) {
             await page.locator('input[value="' + state + '"]').check();
             assert.equal(await page.locator(".fork-map figcaption span:visible").getAttribute("class"), state);
@@ -134,6 +179,7 @@ try {
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         await checkPropagation(page);
         await page.click(".theme-toggle");
+        await checkObservers(page);
         await page.getByRole("link", {name: "Explore the mining simulation"}).click();
         await page.waitForURL(new URL("fork-race/", home).href);
         assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
@@ -207,7 +253,10 @@ try {
     assert.match(await reader.innerText("#findings"), /Bob earned more by switching/);
     assert.ok(await reader.locator("#thresholdStudy").isHidden());
     assert.match(await reader.innerText("#thresholds"), /0\.007 percentage points/);
-    console.log("PASS overview, propagation, licenses, diagram, theme, simulation, replay and static study");
+    await reader.goto(new URL("signet/", home).href);
+    assert.ok(await reader.locator(".workspace").isHidden());
+    assert.equal(await reader.locator("noscript a").evaluate(link => link.href), new URL("signet/api/export", home).href);
+    console.log("PASS overview, propagation, licenses, observer navigation and streams, diagram, theme, simulation, replay and static study");
 } finally {
     await browser.close();
 }

@@ -11,6 +11,8 @@ when compiled or bundled with these contributions.
   plotting code, and the shared xoroshiro128++.h credited to Pieter
   Wuille are excluded. The upstream snapshot at d985f51 provides no
   project-wide license.
+* The Signet and Testnet5 dashboards from Staletip Lab carry their own
+  MIT notice, distributed with each dashboard as LICENSE.txt.
 * The bundled fonts retain their SIL Open Font License 1.1 notices in
   the fonts/ directories.
 

@@ -32,6 +32,31 @@
 .fork-map:has([value="unknown"]:checked) .unknown,
 .fork-map:has([value="header"]:checked) .header,
 .fork-map:has([value="block"]:checked) .block { display: block; }
+.node-links {
+  display: flex;
+  border-block: 1px solid var(--rule);
+  font: 550 var(--text-base)/var(--leading-ui) var(--font-sans);
+}
+.node-links a {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: var(--space-3);
+  text-decoration: none;
+}
+.node-links a::after {
+  content: "";
+  width: .4em;
+  height: .4em;
+  border: solid currentColor;
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+  margin-right: var(--space-1);
+}
+.node-links a:first-child { margin-right: var(--space-5); }
+.node-links a + a { padding-left: var(--space-5); border-left: 1px solid var(--rule); }
+.node-links a:hover { text-decoration: underline; }
 a:focus-visible, .choices input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 @media (width < 42rem) {
   .choices { justify-content: space-between; gap: var(--space-1); }

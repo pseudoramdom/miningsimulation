@@ -1,0 +1,11 @@
+http://staletip-signet.pseudoramdom.com {
+	@read method GET HEAD
+	redir @read https://staletip.pseudoramdom.com/signet/ 302
+	respond 405
+}
+
+http://staletip-testnet5.pseudoramdom.com {
+	@read method GET HEAD
+	redir @read https://staletip.pseudoramdom.com/testnet5/ 302
+	respond 405
+}
