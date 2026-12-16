@@ -51,6 +51,9 @@
   /* Surfaces: warm paper in light, warm charcoal in dark. */
   --paper: light-dark(oklch(98.4% 0.005 85), oklch(17.6% 0.005 60));
   --paper-sunk: light-dark(oklch(96.2% 0.007 80), oklch(21% 0.006 60));
+  --paper-interactive: color-mix(in oklch, var(--paper-sunk), var(--accent) 4%);
+  --field-bg: light-dark(oklch(99.6% 0.002 85), oklch(15% 0.005 60));
+  --field-border: light-dark(oklch(61% 0.01 80), oklch(52% 0.007 60));
   --rule: light-dark(oklch(90% 0.008 80), oklch(28.5% 0.006 60));
   --rule-strong: light-dark(oklch(82% 0.01 80), oklch(36% 0.007 60));
 
@@ -127,11 +130,13 @@
   --measure: 39rem;
   --wide: 52rem;
   --gutter: clamp(1.25rem, 5vw, 2.5rem);
+  --panel-inset: min(var(--space-6), var(--gutter) - var(--space-2));
   --rail: calc((var(--wide) - var(--measure)) / 2);
   --life-mobile-button-width: 2.375rem;
   --life-mobile-button-height: 2.1875rem;
 
   --radius-sm: 4px;
+  --radius-control: 6px;
   --radius: 8px;
   --radius-lg: 12px;
   --radius-xl: 16px;

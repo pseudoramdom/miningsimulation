@@ -8,3 +8,4 @@ output=$(CDPATH= cd -- "$output" && pwd)
 "$root/build-wasm.sh" "$output"
 cp -R "$root/web/." "$output/"
 cp "$root/../LICENSE" "$output/LICENSE.txt"
+python3 "$root/scripts/embed_study.py" "$output/index.html"

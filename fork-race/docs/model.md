@@ -7,7 +7,10 @@ in the [BIP 332 discussion](https://groups.google.com/g/bitcoindev/c/AwOPNxF15mU
 Each trial starts with a supplied fork, then replays the same mining discoveries
 under three relay policies and two mining strategies.
 
-Run all commands below from the repository’s `fork-race/` directory.
+See the [baseline study](../experiments/baseline/README.md) for
+the three study configurations, raw results and replay instructions. The
+[project README](../README.md) covers the web interface. Run all commands below
+from the repository’s `fork-race/` directory.
 
 - [Initial state](#initial-state)
 - [Relay and mining policies](#relay-and-mining-policies)

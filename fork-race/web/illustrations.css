@@ -1,0 +1,101 @@
+.fork-example {
+  margin: var(--space-5) 0;
+  font: var(--text-sm)/var(--leading-ui) var(--font-sans);
+}
+.example-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+#charlie { scroll-margin-top: var(--space-8); }
+#relayExample dl { font: var(--text-prose)/var(--leading-prose) var(--font-serif); }
+#relayExample dl > div { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr auto; align-items: baseline; }
+#relayExample dd { grid-column: 1/-1; }
+#relayExample dd:last-child { margin-top: var(--space-3); }
+#relayExample .example-label {
+  grid-column: 2;
+  justify-self: end;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font: var(--text-sm)/var(--leading-ui) var(--font-sans);
+}
+.relay-deltas { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2) var(--space-6); }
+.example-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--rule);
+  font-weight: 550;
+}
+.example-label strong { color: var(--accent-ink); }
+.fork-example svg { max-width: 30rem; margin-inline: auto; }
+.fork-example .rp-node, .fork-example .rp-mining { transition: opacity var(--duration-slow) var(--ease-out); }
+.fork-example .absent, .fork-example .rp-node:not(.mining) .rp-mining { opacity: 0; }
+.fork-example .rp-block { transition: fill var(--duration) ease; }
+.rp-stale .rp-block { stroke: var(--accent); stroke-width: 1.5; fill: url(#staleHatch); }
+.rp-stale .block-label { fill: var(--accent-ink); }
+.rp-stale .fork-link { opacity: .5; }
+.fork-example .rp-key { flex-wrap: wrap; justify-content: center; margin: var(--space-4) 0; }
+.example-steps {
+  display: flex;
+  gap: var(--space-2);
+  margin: var(--space-3) auto;
+  max-width: var(--measure);
+}
+.article .example-steps button { color: var(--accent-ink); padding-inline: var(--space-2); }
+.article .example-steps [aria-pressed] {
+  flex: 1;
+  border: 0;
+  border-bottom: 2px solid var(--rule);
+  color: var(--ink-muted);
+  font: 500 var(--text-sm)/1.3 var(--font-mono);
+  border-radius: 0;
+  padding: var(--space-2) 0;
+}
+#relayExample .example-steps [aria-pressed]:nth-last-child(2) { flex: 2; font-family: var(--font-sans); }
+.article .example-steps [aria-pressed=true] { color: var(--accent-ink); border-color: var(--accent); }
+.example-steps button:last-child { min-width: 5rem; }
+.example-steps :focus-visible, .example-rules :focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 3px; }
+.fork-example figcaption {
+  margin-inline: auto;
+  max-width: var(--measure);
+  color: var(--ink-soft);
+  min-height: 2lh;
+  text-wrap: pretty;
+}
+.js #persistence .example-rules { list-style: none; padding-left: 0; }
+.js #persistence li + li { margin-top: 0; }
+.example-rules label {
+  display: flex;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  font: var(--text-base)/var(--leading-ui) var(--font-sans);
+  color: var(--ink-soft);
+  text-transform: none;
+  min-height: 44px;
+  cursor: pointer;
+}
+.example-rules input { margin: .36em 0 0; align-self: flex-start; accent-color: var(--accent); }
+.example-rules input:checked + span strong { color: var(--accent-ink); }
+#examplePayoffs tr:last-child { font-weight: 600; }
+#examplePayoffs tbody td { color: var(--ink); font-weight: 400; }
+#examplePayoffs tbody tr:last-child td { color: var(--accent-ink); font-weight: 600; }
+@media (width < 46rem) {
+  .example-pair { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  .fork-example svg, .example-label { max-width: 25rem; margin-inline: auto; }
+  .example-steps { gap: var(--space-1); }
+  .example-steps button:last-child { min-width: 4rem; }
+  .article .example-steps [aria-pressed] { font-size: var(--text-xs); }
+  .fork-example figcaption { min-height: 4lh; }
+  #relayExample dl > div { width: 100%; max-width: 25rem; margin-inline: auto; }
+}
+@media (width < 23rem) {
+  .article .example-steps [aria-pressed] { font-size: var(--text-2xs); }
+  .example-steps button:last-child { min-width: 3.5rem; font-size: var(--text-xs); }
+  .fork-example figcaption { min-height: 5lh; }
+  #relayExample dt, #relayExample .example-label { font-size: var(--text-xs); }
+}

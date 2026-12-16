@@ -158,9 +158,8 @@
 .sd-caption strong { font-weight: 650; }
 .sd-exceptions p { margin: 4px 0 0; color: var(--ink-soft); font: 450 12px/1.5 var(--font-sans); overflow-wrap: anywhere; }
 .sd-exceptions strong { font-weight: 600; }
-.sd-roster { margin: 5px 0 0; color: var(--ink-soft); font-size: 11px; }
-.sd-roster summary { width: fit-content; padding: 3px 0; cursor: pointer; font-weight: 600; }
-.sd-roster summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sd-roster { --panel-inset: var(--space-3); margin-top: 5px; color: var(--ink-soft); font-size: 11px; }
+.sd-roster summary { font-size: var(--text-xs); padding-block: var(--space-3); }
 .sd-roster summary span { font-weight: 450; }
 .sd-roster ul { margin: 6px 0 0; padding-left: 1.2em; overflow-wrap: anywhere; color: var(--ink-soft); line-height: 1.6; }
 

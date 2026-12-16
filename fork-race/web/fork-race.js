@@ -16,6 +16,20 @@
   const poolNames = ["Bob", "Alice", "Charlie", "Dana", "Eve", "Frank", "Grace"];
   const replaySeed = "42";
   const query = new URLSearchParams(location.search);
+  const studyData = JSON.parse($("studyData").textContent);
+  const draws = new Map(studyData.replays.map(draw => {
+    const args = draw.arguments;
+    const arg = flag => args.includes(flag) ? args[args.indexOf(flag) + 1] : null;
+    const config = {
+      seed: arg("--seed"), trialOffset: Number(arg("--trial-offset")), runs: 1,
+      fetchMs: [Number(arg("--fetch-ms"))], horizonSeconds: Number(arg("--horizon-seconds")),
+      persistenceRule: arg("--persistence-rule"), persistenceMs: [Number(arg("--persistence-ms"))],
+      firstSeen: arg("--first-seen") ?? "b", tiePolicy: arg("--tie-policy") ?? "first-seen",
+      publicChildMs: arg("--public-child-ms") === null ? null : Number(arg("--public-child-ms")),
+      cachedMiners: arg("--cached-miners") === "none" ? [] : arg("--cached-miners").split(",").map(Number),
+    };
+    return [draw.name, { config, draw }];
+  }));
   const comparedInputs = [["frFetch", "fetchMs"], ["frPersistence", "persistenceMs"]];
   let presetConfig;
   let nextMinerId = 0;
@@ -38,6 +52,37 @@
   const parameterValue = (scenario, key) => key === "networkModel" ? scenario.parameters.networkModel ?? scenario.result.config.network_model ?? "direct" : key === "privateRelay" ? Number(Boolean(scenario.parameters.privateRelay ?? scenario.result.config.private_miners?.length)) : scenario.parameters[key];
   const targetMiner = () => model.miners.find((miner) => miner.id === model.targetId);
   const minerName = (miner, index = 0) => miner?.name.trim() || `Miner ${index + 1}`;
+
+  function instantBenchmarks(p, x, rho = 1) {
+    // Sum the Poisson tails backwards to retain precision for rare wins.
+    const tail = [Math.exp(-x)];
+    for (let n = 1; n <= x || tail[n - 1] > 1e-20; ++n) tail.push(tail[n - 1] * x / n);
+    for (let n = tail.length - 2; n >= 1; --n) tail[n] += tail[n + 1];
+
+    const q = 1 - p, repeat = p * q;
+    let strictWin = 0, tieWin = 0, strictGap = 0, tieGap = 0, chain = 0;
+    for (let k = 1, reach = p; 2 * k - 1 < tail.length; ++k, reach *= repeat) {
+      const tie = reach * tail[2 * k - 1];
+      const strict = p * reach * (tail[2 * k] ?? 0);
+      const extended = p * tie;
+      chain -= tie;
+      strictWin += strict;
+      tieWin += extended;
+      strictGap += (k + 1) * strict - tie;
+      tieGap += (k + 1) * extended - tie;
+    }
+    const d = 1 - repeat, win = p * p / d;
+    function payoff(win, blocks, length) {
+      const premium = (rho - 1) * win;
+      const gap = blocks + premium;
+      return {win, gap, marginal: gap - p * (length + premium)};
+    }
+    return {
+      strict: payoff(strictWin, strictGap, chain),
+      "resolve-tie": payoff(tieWin, tieGap, chain),
+      unlimited: payoff(win, win - p * q * q / (d * d), -p / d),
+    };
+  }
 
   function persistenceLabel(rule = "strict", deadline) {
     if (rule === "unlimited") return "No deadline";
@@ -413,7 +458,8 @@
     if (model.running) return;
     const selected = $("frPreset").value;
     const grid = selected === "threshold";
-    const example = selected === "example";
+    const archived = draws.get(selected)?.config;
+    const example = selected === "example" || Boolean(archived);
     const reference = ["reference", "resolve-tie", "no-deadline"].includes(selected);
     const study = reference || example || selected === "equal-work" || ["preview", "published", "short", "slow", "threshold"].includes(selected);
     const instant = selected === "instant";
@@ -462,6 +508,19 @@
       defaults.frFirstSeen = "a";
       defaults.frTiePolicy = "own-block-first";
       defaults.frPersistenceRule = "unlimited";
+    }
+    if (archived) {
+      defaults.frSeed = archived.seed;
+      defaults.frOffset = archived.trialOffset;
+      defaults.frFetch = archived.fetchMs[0] / 1000;
+      defaults.frHorizon = archived.horizonSeconds;
+      defaults.frPersistenceRule = archived.persistenceRule;
+      defaults.frPersistence = archived.persistenceMs[0] / 1000;
+      defaults.frDeficit = archived.publicChildMs === null ? 0 : "controlled";
+      if (archived.publicChildMs !== null) defaults.frPublicChild = archived.publicChildMs / 1000;
+      defaults.frFirstSeen = archived.firstSeen;
+      defaults.frTiePolicy = archived.tiePolicy;
+      model.miners.forEach((miner, i) => { miner.cached = archived.cachedMiners.includes(i); });
     }
     if (instant) {
       defaults.frHorizon = 6 * 3600;
@@ -707,6 +766,7 @@
   }
 
   function renderDetails() {
+    window.forkHeatmaps.render($("frHeatmaps"), model.result, model.selected, selectScenario, $("frRewardBasis").value);
     const scenario = model.result?.scenarios.find((item) => item.id === model.selected);
     $("frDetail").hidden = !scenario;
     if (!scenario) return;
@@ -945,6 +1005,10 @@
     "resolve-tie": "If B ties at 60 seconds, Bob waits for a winner. This direct sample uses the same six-hour discovery window as the weighted study.",
     "no-deadline": "Bob waits without a timer but switches when two blocks behind. This direct sample uses the same six-hour discovery window as the weighted study.",
     "equal-work": "Bob saw A first but prefers his own block B. The next discovery breaks the tie. Compare with keeping the first validated tip under “When does the miner switch?”",
+    scheduled: "One replay fork. Bob stays on B without a deadline after Alice mines A2. Charlie’s next discovery can change branches.",
+    cached: "The same replay with B already validated by Alice and Charlie. Watch what happens when they need B2.",
+    tie: "One replay fork without a scheduled A2. Bob saw A first but prefers B at equal work.",
+    negative: "One replay fork with five-second downloads. Bob’s switching payoff improves and his staying payoff stays the same.",
     preview: "The first 10,000 forks of the study. Bob starts with B, Alice extends A after two seconds and Charlie connects through Alice.",
     published: "One million paired forks with seed 42. This can take several minutes. You can cancel from Results.",
     short: "Bob gives up after three seconds. All other settings match the main million-fork experiment.",
@@ -956,7 +1020,7 @@
     uncached: "Only the target has B at the start. Other miners must fetch it before they can build on it.",
     behind: "B starts one block behind. Compare switching immediately with giving B more time to catch up.",
     controlled: "Miners exchange blocks over a line of peers before A2 extends A at a scheduled time. Only the target starts with B.",
-    threshold: "Use the three-miner network to compare four hashpower shares and four extra mining times. Edit the lists under Compare different conditions.",
+    threshold: "Use the replay network to compare four hashpower shares and four extra mining times. Edit the lists under Compare different conditions.",
     collector: "All miners announce competing blocks. Only the miner that found A downloads them early.",
     private: "Run each fork twice, with and without a private connection between the miners that found A and B.",
     multihop: "Blocks travel along a line of miners. Only the target starts with B. An outside relay announces B to the miner that found A.",
@@ -1113,12 +1177,37 @@
 
   $("frPreset").value = "preview";
   applyPreset();
+  const defaultConfig = payload();
   const requestedPreset = query.get("preset");
   if (Array.from($("frPreset").options).some(option => option.value === requestedPreset)) {
     $("frPreset").value = requestedPreset;
     applyPreset();
   }
   window.forkRaceLab = {
+    studyData,
+    visibleCases,
+    draws,
+    instantBenchmarks,
     persistenceLabel,
+    scenarioPersistence,
+    replaySeed,
+    replayConfig(grid = false) {
+      const config = structuredClone(defaultConfig);
+      config.networkModels = ["forwarding"];
+      config.publicChildMs = 2000;
+      if (grid) {
+        config.hashrates = [...gridShares];
+        config.persistenceMs = gridSeconds.map(seconds => seconds * 1000);
+      }
+      return config;
+    },
+    runConfig,
+    showCompleted(result) {
+      if (model.running || result?.status !== "complete" || result.scenario_count !== 1 || result.completed_scenarios !== 1) return false;
+      model.runVersion = null;
+      resetReport();
+      receiveResult(result);
+      return true;
+    },
   };
 })();

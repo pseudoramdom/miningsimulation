@@ -1,0 +1,164 @@
+#replay {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: clamp(24px, 2.6vw, 38px) clamp(22px, 5.56vw, 80px) 60px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+#replay :is(h2, p, ul) { margin: 0; }
+#replay h2 {
+  font-size: 20px;
+  font-weight: 620;
+  letter-spacing: -.028em;
+  line-height: 1.25;
+  text-transform: none;
+  color: var(--text);
+}
+#replay p { color: var(--muted); }
+#replay .rp-intro { margin: 10px 0 22px; max-width: 84ch; font-size: clamp(17px, 1.36vw, 20px); }
+.rp-example {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 20px 0 12px;
+}
+.rp-example label { color: var(--ink); font-size: 16px; font-weight: 550; text-transform: none; }
+.rp-example select { width: min(100%, 21rem); min-height: 42px; font-size: 16px; }
+.rp-example a { margin-left: auto; font-size: 15px; }
+#replay #rpOutcome { margin-top: 10px; color: var(--ink); }
+#rpDelta { font: 550 1em var(--font-mono); color: var(--accent-ink); }
+.rp-frame { border: 1px solid var(--line); border-radius: 14px; overflow: clip; }
+.rp-toolbar, .rp-key, .rp-key li, .rp-heading, .rp-controls, .rp-repeat, .rp-more,
+:is(#replayPolicy, #replayDelay), #replay button { display: flex; align-items: center; }
+.rp-toolbar, .rp-heading, .rp-repeat, .rp-more { justify-content: space-between; gap: 16px; }
+.rp-toolbar { padding: 14px 24px; }
+:is(#replayPolicy, #replayDelay) { min-width: 0; margin: 0; padding: 0; border: 0; }
+:is(#replayPolicy, #replayDelay) legend { float: left; padding: 0 16px 0 0; font-size: 15px; font-weight: 550; }
+:is(#replayPolicy, #replayDelay) label {
+  position: relative;
+  font-weight: 580;
+  font-size: 15px;
+  text-transform: none;
+  letter-spacing: -.01em;
+  cursor: pointer;
+}
+:is(#replayPolicy, #replayDelay) span {
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: 7px 0 0 7px;
+  padding: 9px 17px;
+  line-height: 20px;
+}
+:is(#replayPolicy, #replayDelay) label:last-child span { border-radius: 0 7px 7px 0; margin-left: -1px; }
+:is(#replayPolicy, #replayDelay) label:hover span { background: var(--accent-wash); }
+:is(#replayPolicy, #replayDelay) :checked + span { position: relative; z-index: 1; border-color: var(--accent); background: var(--accent-wash); color: var(--accent); }
+#replay :focus-visible:not(input[type="radio"]), :is(#replayPolicy, #replayDelay) :focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.rp-key { list-style: none; padding: 0; gap: 20px; color: var(--muted); font-size: 14px; }
+.rp-key li { gap: 7px; }
+.rp-key li::before { content: ""; box-sizing: border-box; width: 14px; height: 14px; border: 1.5px solid var(--ink); }
+.rp-key li:first-child::before { border-style: dashed; }
+.rp-key li:nth-child(2)::before { background: var(--rule); }
+.rp-key li:last-child::before { background: var(--ink); }
+#replayLoading { min-height: 280px; text-align: center; padding: 90px 20px 30px; }
+#replayLoading button { margin: 12px auto; }
+.rp-lanes { display: grid; grid-template-columns: repeat(2, 1fr); background: var(--paper); border-block: 1px solid var(--line); }
+.rp-lane { min-width: 0; padding: 20px 24px 16px; }
+.rp-lane + .rp-lane { border-left: 1px solid var(--line); }
+.rp-heading span { font-size: 15px; color: var(--accent); font-weight: 550; }
+.rp-lane svg { max-width: 550px; margin: 12px auto 0; }
+#replay .rp-lane p { text-align: center; font-size: 15px; font-weight: 600; color: var(--text); margin-top: 8px; }
+.rp-mining { fill: var(--paper); stroke: var(--accent); stroke-width: 2; }
+.rp-node { --edge: var(--ink); --tint: var(--rule); }
+.rp-node.on-b { --edge: var(--accent-ink); --tint: color-mix(in oklch, var(--accent) 15%, var(--paper)); }
+.rp-header .rp-block, .rp-body .rp-block { stroke: var(--edge); stroke-width: 1.5; }
+.rp-header .rp-block { fill: var(--paper); stroke-dasharray: 4 3; }
+.rp-body .rp-block { fill: var(--tint); }
+.rp-header .block-label, .rp-body .block-label { fill: var(--edge); }
+.rp-narration {
+  padding: 0 24px 18px;
+  display: grid;
+  grid-template-columns: 126px 1fr;
+  gap: 16px;
+}
+#rpTime, #rpIndex { font: 500 15px/24px var(--font-mono); }
+#rpTime { color: var(--accent); font-size: 18px; white-space: nowrap; }
+#replay #rpExplanation { margin-top: 5px; max-width: 92ch; min-height: 3em; }
+.rp-controls { gap: 8px; padding: 16px 24px; }
+#replay button { min-height: 42px; justify-content: center; font-weight: 570; gap: 8px; }
+.rp-controls button { padding-inline: 10px; }
+.rp-controls button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+#rpPlay { width: 112px; }
+#rpPlay svg { stroke: none; fill: currentColor; }
+#rpStep { min-width: 40px; width: 0; flex: 1; margin: 0 14px; height: 36px; cursor: pointer; accent-color: var(--accent); }
+#rpIndex { color: var(--muted); }
+#replay .rp-source { margin: 12px 0 30px; font-size: 14px; }
+.rp-repeat { padding-top: 24px; border-top: 1px solid var(--line); gap: 28px; }
+#replay .rp-repeat h2 { font-size: clamp(23px, 2vw, 28px); letter-spacing: -.035em; }
+#replay .rp-repeat p { margin-top: 6px; max-width: 77ch; }
+#replay .rp-repeat button { flex-shrink: 0; min-height: 48px; padding: 0 21px; min-width: 218px; }
+#replayGrid { color: var(--accent); }
+.rp-more { padding-block: 18px 26px; align-items: baseline; gap: var(--space-10); }
+.rp-more details { flex: 1; }
+.rp-more a { flex-shrink: 0; color: var(--accent); font-weight: 550; font-size: 15px; text-decoration: none; }
+.rp-more a:hover { text-decoration: underline; text-underline-offset: 4px; }
+#replay .rp-more p { max-width: 77ch; margin-top: 10px; }
+@media (max-width: 960px) {
+  .rp-lane { padding: 16px; }
+  .rp-toolbar { flex-wrap: wrap; padding: 14px 16px; gap: 12px; }
+  .rp-key { gap: 12px; font-size: 13px; }
+  .rp-heading { gap: 6px; }
+  #replay .rp-heading h2 { font-size: 18px; }
+  .rp-heading span { font-size: 14px; }
+}
+@media (max-width: 780px) {
+  .rp-lanes { grid-template-columns: 1fr; }
+  .rp-lane + .rp-lane { border-left: 0; border-top: 1px solid var(--line); }
+  .rp-lane svg { max-width: 400px; }
+  .rp-narration { display: block; padding: 0 16px 16px; }
+  #rpTime { font-size: 15px; }
+  #replay #rpEvent { margin-top: 3px; }
+  .rp-controls { padding: 6px 16px 12px; flex-wrap: wrap; }
+  #rpStep { flex: 0 0 100%; order: -1; margin: 0; }
+  #rpIndex { margin-left: auto; font-size: 14px; }
+  .rp-repeat, .rp-more { flex-direction: column; align-items: flex-start; gap: 14px; }
+  #replay .rp-repeat button { width: 100%; }
+  .rp-more { gap: var(--space-3); }
+  .rp-more details { align-self: stretch; flex: none; }
+}
+@media (max-width: 560px) {
+  #replay { padding: 24px 16px 42px; font-size: 15px; }
+  .rp-example select { order: 2; width: 100%; }
+  .rp-example a { font-size: 14px; }
+  #replay .rp-intro { font-size: 16px; margin: 10px 0 18px; }
+  :is(#replayPolicy, #replayDelay) { width: 100%; justify-content: space-between; }
+  :is(#replayPolicy, #replayDelay) legend { margin-right: auto; padding-right: 6px; }
+  :is(#replayPolicy, #replayDelay) label, :is(#replayPolicy, #replayDelay) legend { font-size: 14px; }
+  :is(#replayPolicy, #replayDelay) span { padding-inline: 11px; }
+  .rp-toolbar, .rp-lane { padding: 12px; }
+  .rp-key { justify-content: space-between; width: 100%; gap: 6px; font-size: 12px; }
+  .rp-key li { gap: 5px; }
+  .rp-key li::before { width: 12px; height: 12px; }
+  .rp-heading span { font-size: 13px; }
+  #replay .rp-heading h2 { font-size: 16px; }
+  #replay .rp-lane p { font-size: 14px; }
+  .rp-narration { padding: 0 12px 14px; }
+  .rp-controls { padding: 8px 12px 14px; gap: 5px; }
+  #rpPlay { width: 98px; }
+}
+@media (max-width: 370px) {
+  :is(#replayPolicy, #replayDelay) { display: grid; grid-template-columns: 1fr 1fr; text-align: center; }
+  :is(#replayPolicy, #replayDelay) legend { float: none; text-align: left; padding-bottom: 5px; }
+  :is(#replayPolicy, #replayDelay) span { padding-inline: 7px; }
+  :is(#replayPolicy, #replayDelay) legend, :is(#replayPolicy, #replayDelay) label { font-size: 13px; }
+  .rp-heading { flex-direction: column; align-items: flex-start; gap: 2px; }
+  #replay .rp-heading h2 { font-size: 15px; }
+  .rp-heading span { font-size: 12px; }
+  .rp-key { font-size: 11px; }
+  #rpIndex { font-size: 12px; letter-spacing: -.04em; }
+  .rp-controls button { padding-inline: 7px; }
+  #rpPlay { width: 86px; gap: 3px; padding-inline: 4px; }
+}

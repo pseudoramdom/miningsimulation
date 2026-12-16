@@ -1,6 +1,6 @@
 # Block propagation simulator
 
-This branch also contains [Fork Race](fork-race/docs/model.md), a separate
+This branch also contains [Fork Race](fork-race/README.md), a separate
 experiment on stale-tip relay and mining incentives. Read the
 [study results](fork-race/experiments/relay-incentives/RESULTS.md) or
 [reproduce the experiments](fork-race/experiments/relay-incentives/README.md).

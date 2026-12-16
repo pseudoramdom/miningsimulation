@@ -26,7 +26,7 @@
 .editor-preset > label { display: block; margin-bottom: 6px; color: var(--editor-ink); text-transform: none; font-size: 15px; font-weight: 600; }
 #frPresetState { margin-left: 6px; color: var(--editor-accent); font-size: 14px; font-weight: 500; }
 .editor-preset-picker { display: flex; gap: 10px; }
-.editor-preset-picker select { flex: 1; min-width: 0; min-height: 42px; border-color: var(--rule-strong); border-radius: 6px; font-size: 16px; }
+.editor-preset-picker select { flex: 1; min-width: 0; min-height: 42px; font-size: 16px; }
 .editor-preset-picker button { flex: none; min-height: 42px; font-size: 14px; font-weight: 550; }
 .editor-preset-help { margin: 0 0 22px; font-size: 15px; line-height: 1.5; color: var(--editor-muted); }
 .editor-run { display: grid; grid-template-columns: auto minmax(180px, 214px); align-items: center; gap: 0 20px; padding-top: 16px; }
@@ -93,7 +93,7 @@
 .control-group-body { display: grid; gap: 18px; font-size: 15px; }
 .control-group-body .field { margin: 0; min-width: 0; }
 .control-group-body .field > label { color: var(--editor-ink); text-transform: none; font-size: 15px; line-height: 1.4; font-weight: 600; }
-.control-group-body input[type=text], .control-group-body input[type=number], .control-group-body select { min-width: 0; min-height: 40px; border: 1px solid var(--rule-strong); border-radius: 6px; font-size: 15px; }
+.control-group-body input[type=text], .control-group-body input[type=number], .control-group-body select { min-width: 0; min-height: 40px; font-size: 15px; }
 .control-group-body .editor-input { display: flex; position: relative; min-width: 0; }
 .control-group-body .editor-input input { color: var(--text); font: 500 16px/1.4 var(--editor-mono); }
 .editor-input input:has(+ span) { padding-right: 35px; appearance: textfield; }
@@ -112,9 +112,7 @@
 .editor-section .editor-value .fr-help { grid-column: 1; }
 #frSweepDimensions .fr-sweep-value input { min-height: 36px; border: 0; }
 .control-group-body .fr-help { color: var(--editor-muted); font-size: 14px; line-height: 21px; }
-.control-group-body .fr-advanced { padding-top: 14px; margin: 0; }
-.control-group-body summary { font-size: 15px; color: var(--accent); font-weight: 550; }
-.control-group-body .fr-network-options { display: grid; gap: 12px; margin: 0; padding-bottom: 14px; }
+.control-group-body .fr-network-options { display: grid; gap: 12px; margin: 0; padding-bottom: 0; border-bottom: 0; }
 .control-group-body .fr-network-options > .fr-help { margin: 0; }
 @media (min-width: 1071px) {
   .editor-quick:has(#frPersistenceField[hidden]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }

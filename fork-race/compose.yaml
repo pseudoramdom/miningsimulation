@@ -1,0 +1,10 @@
+services:
+  fork-race:
+    build:
+      context: ..
+      dockerfile: fork-race/Dockerfile
+      args:
+        SITE_SOURCE: ${FORK_RACE_SITE_SOURCE:-compile}
+    ports:
+      - "127.0.0.1:${FORK_RACE_PORT:-8765}:8080"
+    restart: unless-stopped

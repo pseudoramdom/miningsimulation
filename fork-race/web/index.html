@@ -16,18 +16,29 @@
   <link rel="stylesheet" href="./controls.css">
   <link rel="stylesheet" href="./setup-diagram.css">
   <link rel="stylesheet" href="./results.css">
+  <link rel="stylesheet" href="./heatmaps.css">
+  <link rel="stylesheet" href="./replay.css">
+  <link rel="stylesheet" href="./timeline.css">
   <link rel="stylesheet" href="./study.css">
+  <link rel="stylesheet" href="./findings.css">
+  <link rel="stylesheet" href="./illustrations.css">
   <script src="./fork-race-browser.js" defer></script>
+  <script src="./fork-results.js" defer></script>
   <script src="./setup-diagram.js" defer></script>
+  <script src="./fork-heatmaps.js" defer></script>
   <script src="./fork-race.js" defer></script>
+  <script src="./fork-replay.js" defer></script>
   <script src="./theme.js" defer></script>
+  <script src="./study.js" defer></script>
+  <script src="./illustrations.js" defer></script>
+  <script src="./findings.js" defer></script>
   <script src="./navigation.js" defer></script>
 </head>
 <body class="race-site">
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="header-inner">
-      <a class="site-title" href="#controls">Mining Simulation</a>
+      <a class="site-title" href="#study">Mining Simulation</a>
       <button class="theme-toggle" type="button" aria-label="Dark theme" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
   <mask id="theme-moon-mask"><rect width="24" height="24" fill="#fff"/><circle class="theme-icon-cutout" cx="24" cy="4" r="9" fill="#000"/></mask>
   <circle class="theme-icon-core" cx="12" cy="12" r="5" fill="currentColor" mask="url(#theme-moon-mask)"/>
@@ -37,15 +48,504 @@
 </svg></button>
     </div>
   </header>
-  <noscript><p>Enable JavaScript to run the simulator.</p></noscript>
+  <noscript><p>The overview is available below. Enable JavaScript to replay a fork or run the simulator.</p></noscript>
   <main id="main" tabindex="-1">
     <header class="race-heading">
       <h1 id="studyTitle">Fork Race</h1>
       <nav class="race-nav" aria-label="Fork Race">
+        <a id="navOverview" href="#study" aria-current="page">Overview</a>
+        <a href="#replay">Replay</a>
         <a class="nav-controls" href="#controls">Experiment</a>
         <a id="navResults" href="#results" hidden>Results</a>
       </nav>
     </header>
+    <section id="study" class="article" aria-labelledby="navOverview">
+      <div class="race-story">
+        <figure>
+          <figcaption>
+            <h2>Two miners, two blocks</h2>
+            <p>Alice finds block A. At nearly the same time, Bob finds B. Both blocks are valid and build on the same parent, P.</p>
+          </figcaption>
+          <svg class="fork-diagram" viewBox="0 0 384 122" role="img" aria-label="A and B extend P. The branches have equal work.">
+            <defs>
+              <pattern id="staleHatch" patternUnits="userSpaceOnUse" width="8" height="8">
+                <path d="M0 8L8 0" stroke="var(--accent-line)" opacity=".45" stroke-width="1.5"/>
+              </pattern>
+              <g id="fork">
+                <path class="fork-link" d="M63 61H90L122 29H135"/>
+                <path class="fork-link to-b" d="M90 61L122 93H135"/>
+                <rect x="21" y="43" width="42" height="36"/>
+                <rect x="135" y="11" width="36" height="36"/>
+                <rect class="on-b" x="135" y="75" width="36" height="36"/>
+                <g class="block-label">
+                  <text x="42" y="67">P</text>
+                  <text x="153" y="35">A</text>
+                  <text x="153" y="99">B</text>
+                </g>
+              </g>
+            </defs>
+            <use href="#fork"/>
+            <text x="188" y="35">Alice</text>
+            <text x="188" y="99" fill="var(--accent-ink)">Bob</text>
+          </svg>
+        </figure>
+        <figure>
+          <figcaption>
+            <h2>Alice pulls ahead</h2>
+            <p>Two seconds later, Alice adds A2. Should Bob switch to Alice’s branch or keep mining on B and try to catch up?</p>
+          </figcaption>
+          <svg class="fork-diagram" viewBox="0 0 384 122" role="img" aria-label="Alice extends A with A2. Bob is one block behind.">
+            <use href="#fork"/>
+            <path class="fork-link" d="M171 29H235"/>
+            <rect x="235" y="11" width="36" height="36"/>
+            <text class="block-label" x="253" y="35">A2</text>
+            <text x="288" y="35">Alice</text>
+            <text x="188" y="99" fill="var(--accent-ink)">Bob</text>
+          </svg>
+        </figure>
+      </div>
+      <div class="relay-choice" id="charlie">
+        <h2>What changes for Charlie?</h2>
+        <p>Charlie starts mining on A2. Under <a href="https://github.com/bitcoin/bips/blob/master/bip-0332.md">BIP 332</a>, a peer can announce B’s header and offer to serve the block. Charlie decides when to request it.</p>
+        <figure class="fork-example" id="relayExample" aria-label="Charlie’s view under each relay policy">
+          <dl>
+            <div>
+              <dt>Stale header relay</dt>
+              <dd class="example-label js-only"><strong></strong></dd>
+              <dd>Charlie keeps B’s header. He waits for Bob’s branch to pull ahead before requesting B.</dd>
+              <dd class="js-only"><svg class="fork-diagram" role="img"></svg></dd>
+            </div>
+            <div>
+              <dt>Stale block relay</dt>
+              <dd class="example-label js-only"><strong></strong></dd>
+              <dd>Charlie downloads B as soon as a peer offers it, even while mining on A2.</dd>
+              <dd class="js-only"><svg class="fork-diagram" role="img"></svg></dd>
+            </div>
+          </dl>
+          <ul class="rp-key js-only" aria-label="Block status">
+            <li>Header only</li>
+            <li>Awaiting validation</li>
+            <li>Validated</li>
+          </ul>
+          <div class="example-steps js-only" role="group" aria-label="Charlie’s view by discovery"></div>
+          <figcaption class="js-only" aria-live="polite"></figcaption>
+        </figure>
+        <p class="lede">If Charlie can switch sooner, does it pay for Bob to keep mining on a shorter branch?</p>
+        <div class="study-links">
+          <a class="replay-link" href="#persistence">Compare persistence rules</a>
+          <a href="#measurement">Reward accounting</a>
+          <a href="#thresholds">Break-even</a>
+          <a href="#equal-work">Equal work</a>
+          <a href="#network">Connectivity</a>
+          <a href="#replay">Replay a fork</a>
+          <a href="#controls">Set up an experiment</a>
+        </div>
+      </div>
+      <div class="chapter" id="persistence">
+        <h2>Persistence</h2>
+        <p><strong>How long does Bob keep trying?</strong> Bob can switch as soon as he validates A2 or stay on B under one of three rules. In all three, he gives up if he falls two blocks behind.</p>
+        <ul class="example-rules" aria-label="Persistence rule for the timeline">
+          <li><label><input class="js-only" type="radio" name="exampleRule" value="strict" checked><span><strong>Strict deadline.</strong> Switch at the deadline if behind or tied.</span></label></li>
+          <li><label><input class="js-only" type="radio" name="exampleRule" value="tie"><span><strong>Resolve a tie.</strong> At the deadline, switch if behind. If tied, mine until the tie breaks.</span></label></li>
+          <li><label><input class="js-only" type="radio" name="exampleRule" value="open"><span><strong>No deadline.</strong> Keep mining without a timer.</span></label></li>
+        </ul>
+        <figure class="fork-example js-only" id="deadlineExample" aria-label="Bob’s decision at each discovery">
+          <div class="example-label"><span></span><strong></strong></div>
+          <svg class="fork-diagram" role="img"></svg>
+          <div class="example-steps" role="group" aria-label="Time since Bob validated A2"></div>
+          <figcaption aria-live="polite"></figcaption>
+        </figure>
+        <p class="small">The clock starts when Bob validates A2 and never resets. The first two rules use 60 seconds here. Change <strong>Extra mining time</strong> in <a href="#controls">Experiment</a> to try another deadline.</p>
+      </div>
+      <div class="chapter" id="findings">
+        <h2>Findings</h2>
+        <p><strong>With 30% of the network’s hashpower, Bob earned more by switching immediately than by staying under any of the three persistence rules.</strong> Stale block relay narrowed the gap. How much it helped depended on how long Bob kept trying.</p>
+        <p>For each rule, we replay the same discoveries with Bob staying and switching under both relay policies. The difference between his rewards for staying and switching is his <strong>reward gap</strong>.</p>
+        <div class="evidence js-only" id="reference">
+          <h3>How much does stale block relay help Bob?</h3>
+          <p class="small">Bob has 30% of the hashpower. Each block pays one reward. Downloads take one second. The simulation allows six hours of discoveries after A2.</p>
+          <div class="choices"></div>
+          <p class="small definition"></p>
+          <figure>
+            <figcaption>Change in the gap per million supplied forks</figcaption>
+            <div id="referencePlot" aria-live="polite"></div>
+            <p class="small">Dots show weighted estimates of the change from stale header relay to stale block relay. Lines show approximate 95% intervals across 20 seeds, with 300,000 draws per rule. A positive change makes staying more attractive.</p>
+          </figure>
+          <details>
+            <summary>Compare stale header relay and stale block relay</summary>
+            <table class="study-table">
+              <caption>Stay minus switch, in reward units per fork</caption>
+              <thead><tr><th scope="col">Rule</th><th scope="col">Stale header relay</th><th scope="col">Stale block relay</th></tr></thead>
+              <tbody id="policyGaps"></tbody>
+            </table>
+            <p class="small">We calculate the change before rounding, so two gaps can look identical here and still differ in the chart.</p>
+          </details>
+        </div>
+        <p>With a strict 60-second deadline, stale block relay reduced Bob’s loss from staying by 0.275 rewards per million supplied forks. Letting Bob resolve a tie increased that saving to 5.78 rewards.</p>
+        <p>With no deadline and stale header relay, staying cost Bob about 123,000 rewards per million supplied forks. Stale block relay reduced that loss by 80.2 rewards, or <strong>0.065%</strong>.</p>
+        <div class="study-links">
+          <a href="?replay=scheduled#replay">Replay a four-block change</a>
+          <a href="?preset=reference#controls">Try the reference settings</a>
+        </div>
+      </div>
+      <div class="chapter" id="timing">
+        <h2>Timing</h2>
+        <p>A longer download gives Charlie more time to benefit from a head start. But the next discovery has to fall in just the right window. How often does an ordinary simulation catch that?</p>
+        <div class="evidence js-only" id="delayStudy">
+          <h3>One second or five?</h3>
+          <p class="small">Here we use a one-hour cutoff to match the original experiment. Each count comes from a separate direct sample of one million forks. The estimates use weighted sampling.</p>
+          <div class="choices"></div>
+          <label class="study-select">Stopping rule
+            <select id="delayRule">
+              <option value="strict">Strict deadline · 60 s</option>
+              <option value="tie">Resolve a tie · 60 s</option>
+              <option value="open" selected>No deadline</option>
+            </select>
+          </label>
+          <table class="study-table">
+            <caption>Effect of stale block relay per million forks</caption>
+            <thead><tr><th scope="col">Fetch time</th><th scope="col">Changed forks</th><th scope="col">Gap change</th><th scope="col">95% interval</th></tr></thead>
+            <tbody id="delayRows"></tbody>
+          </table>
+        </div>
+        <p>With a strict deadline, neither direct sample saw a change in the absolute reward gap. The weighted estimates were positive at both delays. Counting changed forks alone also misses the size and direction of each change. <a class="js-only" href="?replay=negative#replay">Replay a fork where switching gains a block.</a></p>
+      </div>
+      <div class="chapter" id="thresholds">
+        <h2>Break-even</h2>
+        <p><strong>How much hashpower would make staying worthwhile?</strong> With no deadline, Bob’s absolute rewards break even near 42.6% in the six-hour study. His share of rewards breaks even much earlier, near 30.6%.</p>
+        <div class="evidence js-only" id="thresholdStudy">
+          <h3>Where does the gap change sign?</h3>
+          <div class="choices"></div>
+          <label class="study-select">Stopping rule
+            <select id="crossingRule">
+              <option value="strict">Strict deadline · 60 s</option>
+              <option value="tie">Resolve a tie · 60 s</option>
+              <option value="open" selected>No deadline</option>
+            </select>
+          </label>
+          <label class="study-select">Break-even variable
+            <select id="crossingVariable">
+              <option value="hash">Bob’s hashpower</option>
+              <option value="reward">Reward for B</option>
+            </select>
+          </label>
+          <figure>
+            <figcaption id="crossingTitle">Break-even hashpower · six-hour cutoff</figcaption>
+            <p class="small" id="crossingAssumption"></p>
+            <div id="crossingData" aria-live="polite"></div>
+            <p class="small">Brackets give approximate 95% bootstrap intervals. A positive reduction means Bob needs less hashpower or a smaller reward to break even under stale block relay. Using the same draws for both policies gives a more precise estimate of the difference.</p>
+          </figure>
+          <figure>
+            <figcaption>Hashpower sweep · one-hour cutoff</figcaption>
+            <p class="small">This exploratory sweep uses a shorter window and a different set of seeds. Unfinished forks can move the crossing. The estimates above use separate six-hour runs.</p>
+            <label class="study-range" for="sweepShare">Bob’s hashpower <output id="sweepValue" for="sweepShare"></output></label>
+            <input id="sweepShare" type="range" min="26" max="52" value="30" step="1">
+            <div id="sweepCurve"></div>
+            <dl class="estimates" id="sweepData" aria-live="polite"></dl>
+            <p class="small">The line shows the gap under stale header relay in reward units per fork. Positive values favor staying. The two policies nearly overlap at this scale. The last row shows the paired change per million forks with its approximate 95% interval.</p>
+          </figure>
+        </div>
+        <p>With no deadline, stale block relay lowered the absolute reward threshold by about 0.007 percentage points. That small shift can matter near break-even. It does little for a miner far from the crossing. <a class="js-only" href="?preset=no-deadline#controls">Try the no-deadline rule.</a></p>
+      </div>
+      <div class="chapter" id="equal-work">
+        <h2>Equal work</h2>
+        <p><strong>What if Bob never mines on a shorter branch?</strong> Remove the scheduled A2 and let the next discovery decide which branch leads. Bob saw A first. He can keep mining on A or prefer his own block B while the branches are tied. Either way, he switches as soon as he validates a stronger branch.</p>
+        <p>We measure how much stale block relay helps Bob when he prefers B, then subtract how much it helps when he keeps A. With immediate worker updates, stale block relay improved the relative payoff of preferring B by about 134 rewards per million forks.</p>
+        <div class="evidence js-only" id="preference">
+          <h3>How do worker delays affect that choice?</h3>
+          <div class="choices"></div>
+          <figure>
+            <figcaption>Change in the advantage of preferring B per million forks</figcaption>
+            <p class="small">Here the two choices are to prefer B or to keep A. The first delay is the time to submit a discovery. The second is the time to switch mining jobs. Both are in milliseconds.</p>
+            <div id="workerPlot" aria-live="polite"></div>
+            <p class="small">Each setting uses 200,000 weighted draws and a one-hour cutoff. Intervals are approximate 95% estimates. At 500 ms each way, too few draws changed the payoff in one case to estimate an interval reliably.</p>
+          </figure>
+        </div>
+        <div class="study-links">
+          <a href="?replay=tie#replay">Replay an equal-work fork</a>
+          <a href="?preset=equal-work#controls">Try Bob’s own-block preference</a>
+        </div>
+      </div>
+      <div class="chapter" id="network">
+        <h2>Connectivity</h2>
+        <p><strong>Who can send Charlie the missing blocks?</strong> Return to the scheduled A2. Bob has no deadline. On the line, Charlie relies on Alice to learn about Bob’s branch. Connecting Bob and Charlie directly can remove that bottleneck.</p>
+        <div class="evidence js-only" id="connections">
+          <h3>Compare relay paths and participation</h3>
+          <div class="choices"></div>
+          <label class="study-select">Network
+            <select id="networkCase">
+              <optgroup label="Connections">
+                <option value="complete">All three directly connected</option>
+                <option value="private">Private Bob–Charlie link</option>
+                <option value="cached" selected>B cached by everyone</option>
+              </optgroup>
+              <optgroup label="Participation">
+                <option value="no-alice-service">Alice won’t serve stale blocks</option>
+                <option value="no-charlie-fetch">Charlie skips early downloads</option>
+                <option value="no-bob-relay">Bob skips stale announcements</option>
+                <option value="no-charlie-relay">Charlie skips stale announcements</option>
+                <option value="none">No adoption</option>
+              </optgroup>
+              <optgroup label="Nine miners">
+                <option value="tree">Tree</option>
+                <option value="mesh">Fully connected</option>
+              </optgroup>
+            </select>
+          </label>
+          <figure aria-live="polite">
+            <div id="relayPaths"></div>
+            <figcaption id="networkNote"></figcaption>
+            <dl class="estimates" id="networkData"></dl>
+            <p class="small" id="networkUnits"></p>
+          </figure>
+        </div>
+        <p>Even if every miner starts with B, a later block can still matter. Bob’s B2 ties A2. Alice can announce B2 to Charlie before B3 takes the lead. That gives Charlie time to fetch B2 early. <a class="js-only" href="?replay=cached#replay">Replay the race with B already cached.</a></p>
+        <p>In the one-hour study, we saw no change in the reward gap with all three miners directly connected, with a private Bob–Charlie link or with no adoption. A zero count under these routing rules doesn’t rule out an effect elsewhere.</p>
+      </div>
+      <div class="chapter" id="measurement">
+        <h2>Incentives</h2>
+        <p><strong>Where does the missing reward go?</strong> Suppose Bob finds the only block before a strict 60-second deadline. Each accepted block after P earns one reward. Assume instant delivery and validation.</p>
+        <figure class="fork-example js-only" id="rewardExample" aria-label="The same discovery under two mining decisions">
+          <div class="example-pair">
+            <div>
+              <div class="example-label"><span>Switch to A2</span><strong></strong></div>
+              <svg class="fork-diagram" role="img"></svg>
+            </div>
+            <div>
+              <div class="example-label"><span>Stay on B</span><strong></strong></div>
+              <svg class="fork-diagram" role="img"></svg>
+            </div>
+          </div>
+          <div class="example-steps" role="group" aria-label="Reward accounting by event"></div>
+          <figcaption aria-live="polite"></figcaption>
+        </figure>
+        <noscript><p>Switching lets Bob extend A2 with A3. Staying lets him tie with B2, but at the deadline he abandons B and B2.</p></noscript>
+        <table class="study-table" id="examplePayoffs">
+          <caption>Rewards for accepted blocks after P</caption>
+          <thead><tr><th scope="col">Miner</th><th scope="col">Switch</th><th scope="col">Stay</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Alice</th><td>2</td><td>2</td></tr>
+            <tr><th scope="row">Bob</th><td>1</td><td>0</td></tr>
+            <tr><th scope="row">Total</th><td>3</td><td>2</td></tr>
+          </tbody>
+        </table>
+        <p>Alice earns two rewards either way. Nobody earns the reward Bob gives up, so the network total also falls by one.</p>
+        <details id="method">
+          <summary>How to measure Bob’s incentive and check it against the model</summary>
+          <p>For a given relay policy, compare Bob’s expected rewards per supplied fork when he stays and when he switches. His reward gap is</p>
+          <p class="formula"><i>D</i> = <i>R</i><sub>stay</sub> − <i>R</i><sub>switch</sub></p>
+          <p><a href="https://delvingbitcoin.org/t/where-does-the-33-33-threshold-for-selfish-mining-come-from/1757">Antoine’s analysis of selfish mining</a> compares a miner’s long-run reward share with its share of network hashpower. Here we ask how staying on B for one supplied fork changes Bob’s reward share.</p>
+          <p>Bob controls a fraction <i>α</i> of the network’s hashpower. We assume his baseline reward share also equals <i>α</i> when he switches immediately. If staying changes total network rewards by <i>D</i><sub>net</sub> per fork, Bob’s marginal share incentive is</p>
+          <p class="formula"><i>M</i> = <i>D</i> − <i>αD</i><sub>net</sub></p>
+          <p>Both measures use reward units per fork. Bob can earn fewer rewards and still increase his share if total rewards fall proportionally more. With equal block rewards, <i>D</i> also equals the gap in accepted block counts, labeled <i>G</i> in the simulator.</p>
+          <p>Subtract the gap under stale header relay (<i>H</i>) from the gap under stale block relay (<i>B</i>).</p>
+          <p class="formula relay-deltas"><span>Δ<i>D</i> = <i>D</i><sub>B</sub> − <i>D</i><sub>H</sub></span><span>Δ<i>M</i> = <i>M</i><sub>B</sub> − <i>M</i><sub>H</sub></span></p>
+          <p>A positive change makes staying more attractive. To reverse Bob’s decision, the gap itself must cross zero.</p>
+          <h3>What if Bob catches up just before the deadline?</h3>
+          <p>Start one block behind with instant delivery and validation. All other miners stay on Alice’s branch at equal work. Bob gives up if he falls two blocks behind.</p>
+          <p>Let τ<sub>P</sub> be Bob’s extra mining time in seconds. The network finds <i>x</i> = τ<sub>P</sub> / 600 blocks on average during this window. The number Bob finds follows a Poisson distribution with mean <i>αx</i>.</p>
+          <div class="bound">
+            <label for="alpha">Bob’s hashpower <output id="alphaValue" for="alpha">30%</output></label>
+            <input id="alpha" type="range" min="1" max="99" value="30">
+            <label for="tau">Extra mining time <output id="tauValue" for="tau">60 s</output></label>
+            <input id="tau" type="range" min="0" max="600" value="60">
+            <label for="rho">Reward for B <output id="rhoValue" for="rho">1.00×</output></label>
+            <input id="rho" type="range" min="0.1" max="3" value="1" step="0.01">
+            <table class="study-table benchmarks">
+              <caption>Instant delivery · Stay minus switch, in reward units per fork</caption>
+              <thead><tr><th scope="col">Rule</th><th scope="col">B wins</th><th scope="col">Reward gap</th><th scope="col">Share incentive</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><label><input type="radio" name="benchmark" value="strict" checked>Strict deadline</label></th><td id="strictWin"></td><td id="strictGap"></td><td id="strictMarginal"></td></tr>
+                <tr><th scope="row"><label><input type="radio" name="benchmark" value="resolve-tie">Resolve a tie</label></th><td id="tieWin"></td><td id="tieGap"></td><td id="tieMarginal"></td></tr>
+                <tr><th scope="row"><label><input type="radio" name="benchmark" value="unlimited">No deadline</label></th><td id="unlimitedWin"></td><td id="unlimitedGap"></td><td id="unlimitedMarginal"></td></tr>
+              </tbody>
+            </table>
+            <p class="small">The reward gap measures what Bob gains by staying. The share incentive subtracts <i>α</i> times the change in total network rewards from that gap. A positive share incentive means staying increases Bob’s reward share.</p>
+            <p class="small">Only B pays the multiplier. The time slider affects the first two rules. The model follows each race to resolution. The simulation allows six hours of discoveries.</p>
+            <button id="boundRun" type="button">Simulate 10,000 forks</button>
+          </div>
+          <p>Each time Bob ties Alice, he risks one more block that he could have earned by switching. If he wins after <i>k</i> ties, he keeps those <i>k</i> blocks and recovers B. That’s why a higher chance of saving B can still mean a larger expected loss.</p>
+          <h3>A strict deadline with equal rewards</h3>
+          <p>For this bound, set the value of every block to one, regardless of the reward slider. Bob needs at least two discoveries to overtake Alice. He can gain at most his original block, since switching would have earned him every new discovery. If he finds the network’s only block, he merely ties and loses that reward.</p>
+          <p>Subtracting the probability of that loss from the probability that Bob finds at least two blocks gives an upper bound on his reward gap under the strict deadline.</p>
+          <p class="formula"><i>D</i><sub>strict</sub> ≤ 1 − (1 + <i>αx</i>)e<sup>−<i>αx</i></sup> − <i>αx</i> e<sup>−<i>x</i></sup></p>
+          <div class="bound">
+            <dl>
+              <div><dt>Bob finds at least two blocks</dt><dd id="two"></dd></div>
+              <div><dt>Bob finds the network’s only block</dt><dd id="one"></dd></div>
+            </dl>
+            <p id="boundOutput" aria-live="polite"></p>
+          </div>
+          <p>These predictions and the bound assume instant delivery. The main experiment starts at equal work and models network delays.</p>
+        </details>
+      </div>
+      <div class="chapter">
+        <h2>Assumptions</h2>
+        <p>Bob (30%) connects to Alice (35%), who connects to Charlie (35%). Only Bob initially has B. An outside relay announces it to Alice. The simulator schedules A2 at two seconds. Random discoveries follow an exponential distribution with a 600-second mean, weighted by each miner’s hashpower.</p>
+        <p>Ordinary delivery and stale announcements take 100 ms per hop. Validation takes 50 ms per block. Miners publish new blocks and switch work immediately.</p>
+        <p>Each accepted block is worth one unit, including B if it wins. The reference run allows six hours of discoveries. At the cutoff, only the chain prefix all miners agree on earns rewards. Each missing block takes one second to fetch.</p>
+      </div>
+      <div class="chapter" id="conclusion">
+        <h2>Conclusion</h2>
+        <p>Stale block relay made it slightly more attractive to keep mining one block behind. At 30% hashpower, Bob still earned more by switching under all three persistence rules.</p>
+        <p>With no deadline, stale block relay lowered the estimated <a href="#thresholds">break-even hashpower</a> by about 0.007 percentage points for absolute rewards and 0.004 percentage points for reward share.</p>
+        <p><strong>Under these assumptions, stale block relay is unlikely to change the decision to stay or switch unless the miner is already close to breaking even.</strong> The <a href="#equal-work">equal-work experiment</a> looks at the separate decision miners face while the branches are tied.</p>
+      </div>
+      <div class="chapter">
+        <h2>Limitations</h2>
+        <p>How long we follow a fork matters. With no deadline, workers were still split across the two initial branches in at least one case in an estimated 3.18% of trials after one hour. After six hours we saw no such splits. Workers could still disagree on the latest tip.</p>
+        <p>The model uses fixed delays, parallel downloads and immediate publication. A peer that fetches and serves waits for the full branch before offering it to another early downloader. Different forwarding rules, bandwidth limits or withholding could change the results.</p>
+        <p>Every trial starts with a fork. The experiment measures Bob’s incentives in that situation. It leaves open how often these forks occur and how fees, difficulty changes or other mining strategies would affect the outcome.</p>
+      </div>
+      <div class="chapter">
+        <h2>Reproduce</h2>
+        <details id="reproduce">
+          <summary>Study data, sampling method and reproduction commands</summary>
+          <p>We ran 251 conditions with 20 seeds each. The 41.84 million draws include validation runs and reuse some discovery sequences across conditions. The <a href="https://github.com/pseudoramdom/miningsimulation/tree/fork-race/fork-race/experiments/relay-incentives">relay incentives archive</a> includes the inputs, estimates, source hashes and replay examples.</p>
+          <p>The sampler draws unusually short intervals and early Bob discoveries more often, then weights each draw to recover the original distribution. The browser draws ordinary forks. A short browser run can easily miss every fork that changes the payoff.</p>
+          <button id="estimateDownload" class="js-only" type="button">Download chart data and replay inputs</button>
+          <p class="small">From <code>fork-race/experiments/relay-incentives/</code>, use a fresh output directory to reproduce the complete archive.</p>
+          <pre><code>clang++ -O3 -std=c++20 ../../fork_race.cpp -o ../../fork-race
+clang++ -O3 -std=c++20 sample.cpp -o /tmp/fork-sample
+python3 reproduce.py /tmp/fork-sample /tmp/fork-relay-incentives --workers 8</code></pre>
+        </details>
+        <details id="original">
+          <summary>Original million-fork experiment · seed 42</summary>
+          <p>The <a href="https://github.com/pseudoramdom/miningsimulation/tree/fork-race/fork-race/experiments/baseline">baseline study</a> used ordinary sampling, a strict deadline and a one-hour cutoff. Stale block relay narrowed the gap by three blocks in just one fork. This run illustrates how a single outcome can dominate a small sample of rare events.</p>
+          <table class="study-table">
+            <caption>Bob’s accepted blocks across 1,000,000 paired forks</caption>
+            <thead><tr><th scope="col">Relay policy</th><th scope="col">Switch</th><th scope="col">Stay</th><th scope="col">Stay − switch</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Stale header relay</th><td>1,799,936</td><td>1,772,437</td><td>−27,499</td></tr>
+              <tr><th scope="row">Stale block relay</th><td>1,799,936</td><td>1,772,440</td><td>−27,496</td></tr>
+            </tbody>
+          </table>
+          <p class="small">Bob has 30% of the hashpower and stays for up to 60 seconds. A missing block takes one second to download. Each case ended with 209 unresolved forks.</p>
+          <div class="study-actions">
+            <button class="primary" id="studyPublished" type="button">View original run</button>
+            <button id="studyPreview" type="button">Run 10,000 forks</button>
+            <button id="studyRun" type="button">Reproduce 1,000,000 forks</button>
+          </div>
+          <p class="small js-only">The original results open instantly. Both runs compute fresh results in your browser. The 10,000-fork preview ends before the one fork that changed the gap.</p>
+
+          <p>What changes if Bob gives up sooner or a block takes longer to arrive? Each row compares the same million forks. A positive change means stale block relay made staying more attractive.</p>
+          <table class="study-table">
+            <caption>Stay minus switch, in accepted blocks per million supplied forks</caption>
+            <thead><tr><th scope="col">Download</th><th scope="col">Stay up to</th><th scope="col">Stale header relay</th><th scope="col">Stale block relay</th><th scope="col">Change</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">1 s</th><td>3 s</td><td>−1,465</td><td>−1,465</td><td>0</td></tr>
+              <tr><th scope="row">1 s</th><td>60 s</td><td>−27,499</td><td>−27,496</td><td>+3</td></tr>
+              <tr><th scope="row">5 s</th><td>60 s</td><td>−27,499</td><td>−27,499</td><td>0</td></tr>
+            </tbody>
+          </table>
+          <p class="small">Model 5 · From the <code>fork-race/</code> directory, verify all three runs and both traces.</p>
+          <pre><code>clang++ -O3 -std=c++20 fork_race.cpp -o fork-race
+python3 experiments/baseline/reproduce.py</code></pre>
+          <button id="studyDownload" type="button">Download original study JSON</button>
+        </details>
+      </div>
+      <div class="chapter">
+        <h2>References</h2>
+        <p>Fork Race builds on <a href="https://github.com/darosior/miningsimulation">Antoine Poinsot’s mining simulator</a> with a separate event engine. See the <a href="https://delvingbitcoin.org/t/propagation-delay-and-mining-centralization-modeling-stale-rates/2110">analysis of stale rates</a>, the <a href="https://groups.google.com/g/bitcoindev/c/AwOPNxF15mU">bitcoin-dev discussion</a> and <a href="https://github.com/bitcoin/bips/blob/master/bip-0332.md">BIP 332</a>. Proactive downloading is the policy being tested.</p>
+      </div>
+    </section>
+    <section id="replay" aria-labelledby="replayTitle" hidden>
+      <h2 id="replayTitle">One discovery, two branches</h2>
+      <div class="rp-example">
+        <label for="rpExample">Replay a fork</label>
+        <select id="rpExample">
+          <option value="example">A race against the deadline</option>
+          <option value="scheduled">Staying without a deadline</option>
+          <option value="cached">Everyone already has B</option>
+          <option value="tie">Equal work · no scheduled A2</option>
+          <option value="negative">Switching earns an extra block</option>
+        </select>
+        <a id="rpOpenPreset" href="?preset=example#controls">Open in Experiment</a>
+      </div>
+      <p class="rp-intro" id="rpIntro"></p>
+      <div class="rp-frame">
+        <div class="rp-toolbar">
+          <fieldset id="replayPolicy" disabled>
+            <legend>Bob’s choice</legend>
+            <label><input class="fr-sr-only" name="rpPolicy" type="radio" value="persist" checked><span>Stay on B</span></label>
+            <label><input class="fr-sr-only" name="rpPolicy" type="radio" value="honest"><span>Switch to A2</span></label>
+          </fieldset>
+          <fieldset id="replayDelay" disabled>
+            <legend>Download</legend>
+            <label><input class="fr-sr-only" name="rpDownload" type="radio" value="1" checked><span>1 s</span></label>
+            <label><input class="fr-sr-only" name="rpDownload" type="radio" value="5"><span>5 s</span></label>
+          </fieldset>
+          <ul class="rp-key" aria-label="Block status">
+            <li>Header only</li><li>Downloaded</li><li>Validated</li>
+          </ul>
+        </div>
+        <div id="replayLoading" role="status">Loading the simulated fork…</div>
+        <div id="replayPlayer" hidden>
+          <div class="rp-lanes">
+            <section class="rp-lane" aria-label="Stale header relay">
+              <div class="rp-heading"><h2>Stale header relay</h2><span id="rpHeaderTip"></span></div>
+              <svg id="rpHeaders" class="fork-diagram" viewBox="0 0 384 138" role="img"></svg>
+              <p id="rpHeaderReward" hidden></p>
+            </section>
+            <section class="rp-lane" aria-label="Stale block relay">
+              <div class="rp-heading"><h2>Stale block relay</h2><span id="rpBlockTip"></span></div>
+              <svg id="rpBlocks" class="fork-diagram" viewBox="0 0 384 138" role="img"></svg>
+              <p id="rpBlockReward" hidden></p>
+            </section>
+          </div>
+          <div id="rpTimeline"></div>
+          <div class="rp-controls">
+            <button id="rpPrev" type="button" aria-label="Previous event">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 4v12M16 4l-8 6 8 6z"/></svg>
+            </button>
+            <button id="rpPlay" type="button" class="primary">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3l11 7-11 7Z"/></svg><span>Play</span>
+            </button>
+            <button id="rpNext" type="button" aria-label="Next event">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15 4v12M4 4l8 6-8 6z"/></svg>
+            </button>
+            <input id="rpStep" type="range" min="0" value="0" aria-label="Replay event">
+            <span id="rpIndex"></span>
+          </div>
+          <div class="rp-narration" aria-live="polite" aria-atomic="true">
+            <span id="rpTime"></span>
+            <div>
+              <h2 id="rpEvent"></h2>
+              <p id="rpExplanation"></p>
+              <p id="rpOutcome" hidden><span id="rpGaps"></span> Change in Bob’s gap <strong id="rpDelta"></strong></p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="rp-source" id="rpSource"></p>
+      <div class="rp-repeat">
+        <div>
+          <h2>Does stale block relay make staying pay?</h2>
+          <p id="rpBatch"></p>
+        </div>
+        <button type="button" class="primary" id="replayRun">Run 10,000 forks
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+      <div class="rp-more">
+        <details>
+          <summary>How does this work?</summary>
+          <p>Blocks A and B share a parent. Once B falls behind, Bob can switch to the longer branch or keep mining on B. The outline marks the block the observer is mining on.</p>
+          <p>A header announces a competing block. To check the block and build on it, a miner also needs its transactions. Stale block relay lets miners check a competing block before its branch takes the lead.</p>
+          <p>Bob (30% of hashpower) and Charlie (35%) each connect to Alice (35%). An outside relay announces B to Alice. Miner names and shares are illustrative.</p>
+          <p>Each hop takes 100 ms. Fetching a missing block takes the selected time and validation takes 50 ms. With stale header relay, miners request any missing ancestors when the branch takes the lead. With stale block relay, they can request them as soon as a peer offers them.</p>
+          <p>Bob always switches if B falls two blocks behind. Each replay counts accepted blocks, including B, over one hour. The gap is Bob’s reward for staying minus his reward for switching. Compare that gap under stale header relay and stale block relay.</p>
+        </details>
+        <a href="#study">See the study</a>
+      </div>
+      <div class="rp-repeat" id="rpSweep">
+        <div>
+          <h2>When does staying pay?</h2>
+          <p>Compare 10% to 40% hashpower and 3 to 300 seconds of extra mining. Each setup runs 10,000 forks. Compare the reward gap under stale block relay with the gap under stale header relay.</p>
+        </div>
+        <button type="button" id="replayGrid">Compare 16 setups</button>
+      </div>
+    </section>
     <section id="controls" aria-labelledby="controlsTitle" hidden>
     <form id="frForm" class="experiment-editor" novalidate>
       <div class="editor-heading">
@@ -68,17 +568,21 @@
                 </optgroup>
                 <optgroup label="Original study">
                   <option value="preview" selected>Study preview · 10,000 forks</option>
-                  <option value="published">Main experiment · 1,000,000 forks</option>
+                  <option value="published">Main study · 1,000,000 forks</option>
                   <option value="short">Short persistence · 3 seconds</option>
                   <option value="slow">Slow downloads · 5 seconds</option>
                   <option value="instant">Instant propagation</option>
                 </optgroup>
                 <optgroup label="Replay a single fork">
                   <option value="example">A race against the deadline</option>
+                  <option value="scheduled">Staying without a deadline</option>
+                  <option value="cached">Everyone already has B</option>
+                  <option value="tie">Equal work · no scheduled A2</option>
+                  <option value="negative">Switching earns an extra block</option>
                 </optgroup>
                 <optgroup label="Start with three miners">
                   <option value="simple">Simple three-miner race</option>
-                  <option value="threshold">Hashpower and extra mining time</option>
+                  <option value="threshold">Hashpower and extra time</option>
                 </optgroup>
                 <optgroup label="Keep your miners and target">
                   <option value="current">Equal-work fork</option>
@@ -174,7 +678,7 @@
               </div>
               <div class="fr-network-options" id="frNetworkOptions" hidden>
                 <p class="fr-notice" id="frNetworkResetNote" role="status" hidden></p>
-                <div class="field"><label for="frPeerLayout">Miner connections</label><select id="frPeerLayout"><option value="line">Line · neighboring miners</option><option value="ring">Ring · line with the ends connected</option><option value="complete">Complete · every miner connected</option></select></div>
+                <div class="field"><label for="frPeerLayout">Miner connections</label><select id="frPeerLayout"><option value="line">Line · neighboring miners</option><option value="ring">Ring · both ends linked</option><option value="complete">Complete · all pairs linked</option></select></div>
                 <p class="fr-help" id="frPeerDescription"></p>
                 <details class="fr-peer-map"><summary id="frPeerMapSummary">See peer connections</summary><dl id="frPeerMap"></dl></details>
                 <div class="field">
@@ -220,7 +724,7 @@
                   <select id="frDeficit" aria-describedby="frForkHelp">
                     <option value="0">Tied with A</option>
                     <option value="1">One block behind A2</option>
-                    <option value="controlled">Tied until A2 arrives on schedule</option>
+                    <option value="controlled">Tied until scheduled A2</option>
                   </select>
                   <span class="fr-help" id="frForkHelp"></span>
                 </div>
@@ -298,6 +802,7 @@
     </form>
     </section>
     <section id="results" aria-label="Experiment results" hidden>
+      <span class="fr-sr-only" id="frHeaderStatus" role="status">Ready</span>
       <div class="rr-extra">
       <div class="fr-job" id="frJob" hidden>
         <div class="fr-job-line">
@@ -311,17 +816,122 @@
       </div>
 <div class="rr-page">
   <div class="rr-meta">
-    <p class="rr-status" id="frHeaderStatus" role="status">Ready</p>
+    <p class="rr-status"><span id="rrStatus">Results</span><span id="rrSettings"></span></p>
     <button id="frDownload" class="rr-download" type="button" disabled>
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 3v11m-4-4 4 4 4-4M4 15v5h16v-5"/></svg>
       Download JSON
     </button>
   </div>
+  <div class="rr-intro">
+    <h2 id="rrHeadline" tabindex="-1">Experiment results</h2>
+    <p id="rrDelaySummary" hidden></p>
+    <p id="rrBenchmark" hidden></p>
+    <p id="rrSummary">Run an experiment to see how stale block relay affects the miner’s rewards.</p>
+  </div>
+  <div id="rrSingle" hidden>
+    <section id="rrEconomics" class="rr-evidence" aria-labelledby="rrPayoffTitle" hidden>
+      <div>
+        <div class="rr-table-title"><h2 id="rrPayoffTitle">Stay − switch per fork</h2><span id="rrMultiplier"></span></div>
+        <div class="rr-table-wrap">
+          <table aria-labelledby="rrPayoffTitle">
+            <thead><tr><th scope="col">Relay setting</th><th scope="col">Reward gap (D)</th><th scope="col">Share incentive (M)</th></tr></thead>
+            <tbody id="rrPayoffs"></tbody>
+          </table>
+        </div>
+      </div>
+      <div>
+        <div class="rr-table-title"><h2>How to read the gap</h2></div>
+        <p id="rrValueNote"></p>
+        <p id="rrShareNote"></p>
+      </div>
+    </section>
+    <div class="rr-evidence">
+      <section aria-labelledby="rrEarned">
+        <div class="rr-table-title"><h2 id="rrEarned">Accepted blocks</h2><span id="rrTime"></span></div>
+        <div class="rr-table-wrap">
+          <table id="rrTable" aria-labelledby="rrEarned" aria-describedby="rrImpact rrScope">
+            <thead><tr><th scope="col">Relay setting</th><th scope="col">Switch</th><th scope="col">Stay</th><th scope="col">Stay − switch</th></tr></thead>
+            <tbody>
+              <tr hidden><th scope="row">Ordinary relay</th><td></td><td></td><td></td></tr>
+              <tr><th scope="row">Stale header relay</th><td></td><td></td><td></td></tr>
+              <tr><th scope="row">Stale block relay</th><td></td><td></td><td></td></tr>
+            </tbody>
+            <tfoot><tr><th scope="row">Block relay − header relay</th><td></td><td></td><td></td></tr></tfoot>
+          </table>
+        </div>
+        <div class="rr-comparison">
+          <p id="rrImpact"></p>
+          <p id="rrScope"></p>
+        </div>
+      </section>
+      <section aria-labelledby="rrDecision">
+        <div class="rr-table-title"><h2 id="rrDecision">Did the miner fall behind?</h2></div>
+        <div class="rr-table-wrap">
+          <table id="rrDisplacement" aria-labelledby="rrDecision" aria-describedby="rrContribution">
+            <thead><tr><th scope="col">Fell behind</th><th scope="col">Forks</th><th scope="col">Gap change</th></tr></thead>
+            <tbody>
+              <tr data-group="both"><th scope="row">In both settings</th><td></td><td></td></tr>
+              <tr data-group="headers_only"><th scope="row">Only with stale header relay</th><td></td><td></td></tr>
+              <tr data-group="blocks_only"><th scope="row">Only with stale block relay</th><td></td><td></td></tr>
+              <tr data-group="neither"><th scope="row">In neither setting</th><td></td><td></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p id="rrContribution">“Only with stale header relay” counts forks where stale block relay kept the miner from falling behind. The last column shows each group’s contribution in blocks.</p>
+      </section>
+    </div>
+    <div class="rr-caveats">
+      <p id="rrUncertainty"></p>
+      <p id="rrResolution"></p>
+    </div>
+    <div class="rr-followup" id="rrFollowup" hidden>
+      <section id="rrDelayComparison" aria-labelledby="rrGainTitle" hidden>
+        <h2 id="rrGainTitle">Accepted blocks by download time</h2>
+        <div class="rr-table-wrap">
+          <table id="rrDelayTable" aria-labelledby="rrGainTitle">
+            <thead><tr><th scope="col">Relay and choice</th><th scope="col"></th><th scope="col"></th><th scope="col">Change</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Stale header relay · Switch</th><td></td><td></td><td></td></tr>
+              <tr><th scope="row">Stale header relay · Stay</th><td></td><td></td><td></td></tr>
+              <tr><th scope="row">Stale block relay · Switch</th><td></td><td></td><td></td></tr>
+              <tr><th scope="row">Stale block relay · Stay</th><td></td><td></td><td></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p id="rrGains"></p>
+      </section>
+      <section class="rr-coverage" aria-labelledby="rrCoverageTitle">
+        <h2 id="rrCoverageTitle">How much hashpower had B?</h2>
+        <div class="rr-table-wrap">
+          <table id="rrCoverage" aria-labelledby="rrCoverageTitle" aria-describedby="rrGainNote">
+            <thead><tr><th scope="col">Relay setting</th><th scope="col"></th><th scope="col"></th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Stale header relay</th><td></td><td></td></tr>
+              <tr><th scope="row">Stale block relay</th><td></td><td></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p id="rrGainNote"></p>
+      </section>
+      <section class="rr-next" aria-labelledby="rrQuestion">
+        <div>
+          <h2 id="rrQuestion">Try another download time</h2>
+          <p id="rrReplayNote"></p>
+        </div>
+        <div>
+          <label for="rrDelay">Next download time</label>
+          <div class="rr-actions"><select id="rrDelay"></select><button type="button" id="rrRerun"></button></div>
+        </div>
+      </section>
+    </div>
+  </div>
+  <button type="button" id="rrRestore" class="rr-restore" hidden>View original result</button>
 </div>
       <div class="rr-extra">
-        <details id="fullReport" open hidden>
+        <details id="fullReport" hidden>
           <summary>Inspect block shares, timing and uncertainty</summary>
           <div id="forkRaceView" class="fork-app fr-workspace">
+      <div id="frHeatmaps" hidden></div>
       <section class="fr-chart-panel" aria-labelledby="frChartHeading">
         <div class="fr-chart-heading">
           <div>
@@ -442,5 +1052,9 @@
       </div>
     </section>
   </main>
+  <footer class="page-footer">
+    <a href="#method">Mathematical derivation</a>
+  </footer>
+  <!-- published study -->
 </body>
 </html>
