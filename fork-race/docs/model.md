@@ -13,6 +13,7 @@ Run all commands below from the repository’s `fork-race/` directory.
 - [Relay and mining policies](#relay-and-mining-policies)
 - [Timing model](#timing-model)
 - [Interpreting the results](#interpreting-the-results)
+- [Calibration](#calibration)
 - [Build and run](#build-and-run)
 - [JSON output](#json-output)
 
@@ -376,6 +377,159 @@ Final-tip resolution is tracked separately from branch convergence. Paired
 stale-work differences include both all-trial estimates and estimates limited
 to trials that resolve in both cases.
 
+## Calibration
+
+Fork Race grew out of [Antoine Poinsot’s simulator](https://github.com/darosior/miningsimulation/tree/d985f51cd04260ed9533f50e384081387e43cb49).
+Its [original engine](../../simulation.h) studies propagation and
+long-run mining outcomes. Fork Race uses a separate event engine and
+tracks each miner’s local knowledge. Both draw exponential intervals,
+weight miner selection by hashpower and use Pieter Wuille’s
+[random number generator](../../xoroshiro128++.h). Seeding, rounding and
+event handling differ, so equal seeds do not align their discovery schedules.
+
+The [calibration test](../tests/test_calibration.cpp) checks discovery
+counts and miner assignment. It compares ordinary direct propagation at
+100 ms and 10 seconds with the hashrate-weighted stale rates and 30% miner’s
+accepted shares from [upstream’s examples](https://github.com/darosior/miningsimulation/blob/d985f51cd04260ed9533f50e384081387e43cb49/README.md#example-results).
+The comparison excludes supplied blocks, estimates sampling error across
+independent days and allows for unresolved discoveries. This checks the
+honest-mining baseline. Relay-specific behavior needs separate tests.
+
+### Strict deadline bound
+
+The test also checks an analytical bound for the strict rule. Bob starts one block behind, with
+hash share $\alpha$, persistence window $\tau$ seconds, maximum deficit one
+and instantaneous propagation, validation and job switching. Let
+$x=\tau/600$. Bob needs at least two discoveries to overtake the public
+branch. Under switching, every new block he discovers would already earn a
+reward, so the largest possible gain is his original block. If exactly one
+block appears during the window and Bob finds it, he merely ties the public
+branch and loses that reward on timeout. The gain is therefore bounded above
+by the probability of at least two Bob discoveries minus the probability of
+exactly one network discovery by Bob.
+
+$$
+G_0 \leq 1-(1+\alpha x)e^{-\alpha x}-\alpha x e^{-x}.
+$$
+
+At 30% hashpower and 60 seconds, the upper bound is approximately −0.026704
+blocks per supplied fork. It applies to this instantaneous, already-displaced
+setup. The study with forwarding and a scheduled public child has different
+initial conditions and delays.
+
+### Persistence benchmarks
+
+Start one block behind with all miners holding `B`, instant submission,
+propagation, validation and job switching, and a maximum deficit of one.
+All nodes keep their first validated tip at equal work. Bob’s workers can
+persist on `B`. Initially assume each accepted block pays one unit.
+Let $p=\alpha$, $q=1-p$, $r=pq$, and $Q_j=\Pr[\mathrm{Poisson}(x)\ge j]$,
+where $x=\tau/600$ for a deadline of $\tau$ seconds.
+
+Bob needs one discovery to reach his first tie. Each further tie requires
+the public branch to pull ahead and Bob to catch up again. Reaching tie
+$k$ before expiry therefore requires $2k-1$ discoveries in a particular
+order. Its probability is $t_k=p r^{k-1} Q_{2k-1}$. Let $w_k$ be the
+probability of winning from that tie.
+
+- **Strict deadline.** Bob also needs the next discovery before expiry,
+  giving $w_k=p^2 r^{k-1}Q_{2k}$.
+- **Resolve a tie.** Once tied at expiry, Bob can wait for the next
+  discovery. It belongs to him with probability $p$, so $w_k=p t_k$.
+- **No deadline.** Every $Q_j$ becomes one, so $t_k=p r^{k-1}$ and
+  $w_k=p^2 r^{k-1}$.
+
+Every tie costs one block of chain growth relative to switching. Charge Bob
+one foregone reward for each tie. A win at tie $k$ returns those $k$ rewards
+and saves the initial block `B`. The recovery probability $W$, reward gap
+$G$ and change in accepted chain length $\Delta C$ follow directly.
+
+$$
+W=\sum_{k\ge1}w_k,\qquad
+G=\sum_{k\ge1}\big((k+1)w_k-t_k\big),\qquad
+\Delta C=-\sum_{k\ge1}t_k.
+$$
+
+Without a deadline the geometric sums simplify with $d=1-pq$.
+
+$$
+W=\frac{p^2}{d},\qquad
+G=W-\frac{pq^2}{d^2},\qquad
+\Delta C=-\frac{p}{d}.
+$$
+
+At 30% hashpower the continuous-time predictions are as follows.
+
+| Rule | Probability B wins | $G$ per fork | $\Delta C$ per fork |
+|---|---:|---:|---:|
+| Strict, 60 s | 0.042117% | −0.027716 | −0.028559 |
+| Resolve a tie, 60 s | 0.856756% | −0.011420 | −0.028559 |
+| No deadline | 11.392405% | −0.121615 | −0.379747 |
+
+### Break-even points
+
+Switching immediately from one block behind gives `B` no chance to win,
+so $\Delta W=W$. In the [marginal share formula](#marginal-share-incentive),
+set $D=0$ or $M=0$ and solve for the value of `B`.
+
+$$
+\rho_D = 1-\frac{G}{W},\qquad
+\rho_M = 1-\frac{G-p\Delta C}{(1-p)W}.
+$$
+
+The first two columns of numbers hold all rewards at one unit and solve
+for Bob’s hashpower $p$. The last two hold $p=30\%$ and vary only the
+reward for `B`. All figures assume Bob normally earns a fraction $p$ of
+network rewards.
+
+| Rule | $p$ for $D=0$ | $p$ for $M=0$ | $\rho_D$ | $\rho_M$ |
+|---|---:|---:|---:|---:|
+| Strict, 60 s | None | 91.0473% | 66.80768 | 65.95046 |
+| Resolve a tie, 60 s | 49.9898% | 33.3293% | 2.33299 | 1.47570 |
+| No deadline | 43.0160% | 30.5854% | 2.06751 | 1.09644 |
+
+For the strict 60-second rule, $x=0.1$. The probability of at least two
+Bob discoveries is at most $(px)^2/2$, which is less than $px e^{-x}$
+for every $0<p\le1$. The [strict bound](#strict-deadline-bound) therefore
+excludes a positive break-even hashpower for equal absolute rewards.
+
+For example, at 30% hashpower with no deadline and $\rho=1.5$, staying
+costs Bob 0.064653 reward units per fork. Total network rewards fall by
+more than that. The marginal share incentive is positive at 0.032182
+reward units per fork. This example assumes instant delivery, so changing
+relay mode has no effect.
+
+### Equal work and validation
+
+If Bob starts on `B` at equal work, he finds the next block with probability
+$p$ and wins under both strategies. Otherwise the public branch pulls ahead
+and the one-block-deficit calculation applies. The overall chance of saving
+`B` under persistence is $p+(1-p)W$. Only $(1-p)W$ is attributable to
+persistence. Multiply the one-behind gaps $G$, $\Delta C$, $D$ and $M$ by
+$1-p$.
+
+With `own-block-first`, catching up puts Bob’s own tip on his active chain.
+A strict timeout during that tie leaves him mining on it. Under these
+instantaneous conditions this gives the same outcome as resolving the tie
+with `first-seen`. Delayed submissions can change which blocks compete.
+
+Run `./test-calibration` after building it below. The test uses seed 42
+and checks 1.4 million paired trials across the three rules.
+
+- At 30% hashpower, each rule gets 250,000 one-behind trials. The same
+  races are valued at 0.5×, 1×, 2.5× and both break-even multipliers.
+- Each rule gets 50,000 equal-work trials at 30% with `B` worth 2.5×.
+- Each of the five feasible break-even hashpower values gets 100,000 trials
+  with equal rewards.
+
+For the first 1,000 schedules in each group, the test also checks relay
+invariance and the equivalent tie policies above. The regression tolerance
+is five estimated standard errors. The harness generates up to a day of
+discoveries and stops at a decisive lead for Bob or a two-block deficit
+in the unlimited race. It fails if neither occurs. Later discoveries would
+add identical rewards under instant delivery. Ordinary runs have a fixed
+discovery cutoff. The browser’s instant preset allows six hours.
+
 ## Build and run
 
 Build the native CLI using C++20. The engine includes `../xoroshiro128++.h`
@@ -387,11 +541,13 @@ clang++ -O3 -std=c++20 fork_race.cpp -o fork-race
 ./fork-race --runs 10000 --seed 1
 ```
 
-Run the engine and CLI checks from the same directory.
+Run the engine, calibration and CLI checks from the same directory.
 
 ```sh
 clang++ -O2 -std=c++20 tests/test_fork_race.cpp -o test-fork-race
 ./test-fork-race
+clang++ -O2 -std=c++20 tests/test_calibration.cpp -o test-calibration
+./test-calibration
 python3 tests/test_fork_race_cli.py
 ```
 
