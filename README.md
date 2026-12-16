@@ -1,5 +1,13 @@
 # Block propagation simulator
 
+This branch also contains [Fork Race](fork-race/docs/model.md), a separate
+experiment on stale-tip relay and mining incentives.
+The [MIT grant](LICENSE) covers pseudoramdom's original Fork Race
+contributions only. It excludes the upstream simulator and shared
+random number generator.
+
+The instructions below describe the original propagation simulator.
+
 A simple block propagation simulation. Create a network with a given number of miners, each with its
 own proportion of the network hashrate and block propagation time. The block propagation time is a
 simplification: before the threshold no other miner has seen a block, after it all miners have seen

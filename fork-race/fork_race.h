@@ -54,6 +54,7 @@ struct Config {
     std::optional<Time> public_child_ms;
     Time job_switch_ms{0};
     Time submit_delay_ms{0};
+    double block_reward{1};
 };
 
 inline std::vector<std::pair<unsigned, unsigned>> PeerLinks(const Config& config)
@@ -122,6 +123,27 @@ struct Result {
     std::vector<TraceEvent> events;
 };
 
+struct Payoff {
+    double target;
+    double network;
+};
+
+inline Payoff Value(const Config& config, double target, double network, double rescued)
+{
+    const double value{target - rescued + config.block_reward * rescued};
+    return {value, network - target + value};
+}
+
+inline Payoff Value(const Config& config, const Result& result)
+{
+    return Value(config, result.rewards.at(0), std::accumulate(result.rewards.begin(), result.rewards.end(), 0U), result.rescued);
+}
+
+inline double MarginalIncentive(const Config& config, double target_difference, double network_difference)
+{
+    return target_difference - (config.hashrates[0] / 100) * network_difference;
+}
+
 inline void ValidateConfig(const Config& config)
 {
     if (config.hashrates.size() < 2 || config.hashrates.size() > 64) {
@@ -151,6 +173,9 @@ inline void ValidateConfig(const Config& config)
         config.fetch_ms > 86'400'000 || config.validation_ms > 86'400'000 ||
         config.persistence_ms > 86'400'000 || config.job_switch_ms < 0 || config.job_switch_ms > 86'400'000) {
         throw std::invalid_argument("Horizon must be positive; times must be between 0 and 86400000 ms.");
+    }
+    if (!std::isfinite(config.block_reward) || config.block_reward <= 0 || config.block_reward > 1'000'000) {
+        throw std::invalid_argument("B reward must be positive and at most 1000000.");
     }
     if (config.max_deficit < 0 || config.max_deficit > 100) {
         throw std::invalid_argument("Maximum persistence deficit must be between 0 and 100.");

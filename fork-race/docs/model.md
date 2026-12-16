@@ -1,0 +1,528 @@
+# Fork Race model and command-line reference
+
+Does early access to competing blocks make it worthwhile for a miner to keep
+mining on a displaced branch? Fork Race tests this question from
+[Antoine Poinsot’s reply](https://groups.google.com/g/bitcoindev/c/AwOPNxF15mU/m/qJIADCfABgAJ)
+in the [BIP 332 discussion](https://groups.google.com/g/bitcoindev/c/AwOPNxF15mU).
+Each trial starts with a supplied fork, then replays the same mining discoveries
+under three relay policies and two mining strategies.
+
+Run all commands below from the repository’s `fork-race/` directory.
+
+- [Initial state](#initial-state)
+- [Relay and mining policies](#relay-and-mining-policies)
+- [Timing model](#timing-model)
+- [Interpreting the results](#interpreting-the-results)
+- [Build and run](#build-and-run)
+- [JSON output](#json-output)
+
+## Initial state
+
+Bob (miner 0) owns `B`. Alice (miner 1) owns the public branch. The model
+supports two initial states.
+
+```text
+Equal work                  Bob is one block behind
+
+      A  (Alice)                  A ── A2  (Alice)
+     /                           /
+P ──                        P ──
+     \                           \
+      B  (Bob)                    B        (Bob)
+```
+
+All miners have validated the common parent `P` and the public branch. Bob
+always holds `B`. In a supplied tie he saw `B` first by default.
+Use `--first-seen a` for a race where his node validated `A` first.
+Both blocks are already available to Bob at time zero. With a supplied
+one-block deficit he starts with `A2` active regardless of arrival order. Other miners saw `A` first. Miners in
+`--cached-miners` have also validated `B` but keep mining on the public branch
+when both tips have equal work. A child of `B` overtakes `A` but only ties `A2`.
+
+An external source can announce `B` as stale while it remains Bob’s active tip.
+The source holds `B` and can supply its body. It contributes no hashpower and
+cannot supply later discoveries.
+
+The study uses a third option, an equal-work start followed by a scheduled
+public child. With `--public-child-ms 2000`, Alice publishes `A2` at two seconds.
+Announcements, downloads and validation can occur before then. Pending events
+continue across publication. Random discoveries begin after `A2` and stop
+at the original horizon. The trace records `supplied_public_child`, and `A2`
+counts as a supplied block for reward and work accounting.
+
+## Relay and mining policies
+
+| Relay mode | Switch (`honest`) | Persist (`persist`) |
+|---|---|---|
+| `off` | Ordinary propagation | Ordinary propagation |
+| `headers` | Additional stale-tip announcements | Same announcements |
+| `blocks` | Announcements with proactive downloads | Same downloads |
+
+All cases retain ordinary propagation and necessary ancestor fetching.
+`blocks` models a policy of proactively downloading available stale bodies.
+[BIP 332](https://github.com/bitcoin/bips/blob/master/bip-0332.md) lets peers
+announce stale tips and signal block availability. Adoption, fetching and
+serving are separate experimental choices here.
+
+A miner distinguishes header knowledge, body availability, successful
+validation, its node’s active tip and the parent its workers mine on. Ancestors
+must validate before a child. The node activates the validated chain with the
+most cumulative work. All modeled blocks have equal difficulty.
+
+At equal work Bob’s node either keeps its first validated tip
+(`--tie-policy first-seen`, the default) or prefers a block he mined
+over an equally strong tip mined by someone else (`own-block-first`).
+The latter models the preference associated with `preciousblock`.
+It never displaces a stronger tip or another one of Bob’s own blocks.
+All other miners keep the first tip. Bob publishes his discoveries under
+either rule, including when he continues mining the competing branch.
+
+This choice applies both to the supplied tie and to later discoveries,
+including a worker submission that ties a block the node just received.
+It applies identically to the switch and persist cases. The persistence
+rule separately decides which jobs to issue once `B` falls behind. With
+`--first-seen a` and `first-seen`, Bob initially mines `A`. Persistence can
+then send workers back to `B` once `A` leads, even if Bob mined `A2`.
+Use the switch case to isolate the effect of a tie preference.
+
+- **Switch.** Bob issues mining jobs on his active tip whenever it changes.
+- **Persist.** When Bob first validates a stronger competing branch, he can
+  continue issuing work on his best validated descendant of `B`, including `B`
+  itself. His node keeps applying the usual chain-selection rule throughout.
+
+Choose one persistence rule per run. Each trial pairs that rule with
+immediate switching under each of the three relay policies.
+
+| `--persistence-rule` | What happens when time runs out? |
+|---|---|
+| `strict` (default) | Follow the active tip, even if Bob just tied the public branch. The original million-fork study uses this rule. |
+| `resolve-tie` | If Bob is tied with a different active branch, keep mining his branch until one side leads. If he is behind at expiry, switch immediately. |
+| `unlimited` | No deadline. Keep mining Bob’s branch while within the deficit limit. Omit `--persistence-ms`. |
+
+All three rules stop the intervention as soon as Bob’s validated branch
+falls more than `--max-deficit` blocks behind (default one). For the timed
+rules the clock starts at first displacement and never resets. Validation at
+the deadline counts toward Bob’s decision. A discovery at exactly that time
+uses the job in effect after the deadline decision and any due job deliveries.
+
+`--job-switch-ms` delays worker receipt of every new job in both strategies.
+Jobs arrive in issue order. Workers keep mining on their most recently
+received parent, even if the pool has since issued a different job. If Bob
+starts one block behind with positive worker latency, his workers still have
+the old job on `B` at time zero.
+
+`--submit-delay-ms` sets the reverse delay, from the worker finding a block
+to the node receiving it. The parent and `found_ms` are fixed at discovery.
+Until submission the node cannot build on, announce or serve that block.
+Workers keep their current job until a new one reaches them. The queue
+drains pending submissions even after the discovery cutoff. A supplied
+`A2` already represents a publication and incurs no submission delay.
+
+Every miner publishes immediately upon submission. Withholding and
+long-term selfish mining fall outside this experiment.
+
+## Timing model
+
+[GenerateDiscoveries](../fork_race.h) draws network-wide discovery intervals
+from an exponential distribution with mean 600 seconds. It rounds each interval
+to milliseconds with a one-millisecond minimum, then selects the miner
+according to its share of hashpower. Two pseudorandom streams keep intervals
+and miner selection separate. The engine generates the entire schedule before
+running any of the six cases. Network events cannot alter the discovery draws.
+
+### Direct delivery
+
+Each discovery reaches every other miner with its body after the specified
+propagation delay. A receiver may still need to fetch ancestors, then validate
+the chain. Relay participants receive the extra initial announcement of `B`
+after the stale-header delay in `headers` and `blocks` modes. Fetchers in
+`blocks` mode can request `B` immediately. Later discoveries use ordinary
+direct propagation and any configured private group. A pending download cannot
+postpone a faster ordinary delivery.
+
+In this model, knowing a header alone saves no lookup time. With direct
+delivery, `off` and `headers` therefore produce identical economic outcomes.
+
+### Forwarding through peers
+
+This example uses three miners in a line, with only Bob initially holding `B`.
+
+```sh
+./fork-race --network-model forwarding --peer-links line --stale-source-peers 1 \
+  --cached-miners none --runs 10000 --seed 1 --trace-trials 1 --json > forwarding-results.json
+```
+
+The line is Bob — Alice — Charlie. A ring adds the last-to-first edge. A
+complete graph connects every pair. Explicit edges must be undirected,
+connected and free of duplicate or self links. All miners participate in
+ordinary relay, regardless of their stale-tip relay choices.
+
+The creator immediately announces a discovery to neighbors, including when
+it mines on a displaced branch. Ordinary relay proceeds as follows.
+
+1. An announcement supplies the branch headers across one peer link.
+2. When a block extends the receiver’s active tip, the receiver can reconstruct
+   its body and announce it onward before finishing validation. This models
+   early compact-block relay.
+3. A stronger block also arrives with its body if the receiver already knew
+   its parent header and the block is at most two heights above the active
+   tip. The receiver downloads any missing ancestors and waits for activation
+   before ordinary onward announcement.
+4. Otherwise, an equal- or greater-work announcement triggers downloads of the
+   tip and its missing ancestors from the neighbor. `--skip-equal-work-fetch 1`
+   disables this initial download at equal work. A later stronger tip, a
+   public stale offer or a private peer can still supply the data.
+5. A competing branch ordinarily travels farther only after validation makes
+   it the receiver’s active chain.
+
+At equal work Bob announces `B` to his neighbors at time zero. By default,
+they download it under rule 4 in every relay mode. A neighbor mining on `A`
+can therefore hold `B` without forwarding it ordinarily. If Bob starts one
+block behind, his node already has `A2` active and skips this announcement.
+
+When a stronger child arrives, having its parent validated can save a fetch
+and a validation. A miner with only the parent header may receive the child’s
+body at once but still need to download the parent. A miner that knows neither
+may need both bodies. Parallel downloads with identical start times finish
+together here.
+
+Additional stale-tip announcements traverse links whose endpoints participate.
+`--stale-source-peers` selects the external source’s initial neighbors.
+That selection is independent of feature adoption. Miners can also announce
+newly learned stale tips and displaced active tips. A miner never advertises a
+block on its own active chain as stale. Sends are deduplicated per peer and
+block, and traces identify senders and recipients.
+
+In `headers` mode, peers pass stale headers on promptly. In `blocks` mode, a
+peer that both fetches and serves waits for the tip and ancestry before
+sending to another proactive fetcher. Waiting for the entire branch is a
+modeling choice. Other participants can pass a header on promptly. A willing
+peer holding a body can offer it even if it obtained the body through ordinary
+relay. Proactive fetching requires both a willing recipient and a source
+with the requested body. A received branch with more work also enters
+ordinary download processing, including in `headers` mode.
+
+### Private relay group
+
+Every member connects directly to all other members. A member pushes a full
+block to the group after mining it or first obtaining its body, with a fixed
+delivery delay. Members share any initial copy of `B` at time zero. Membership
+alone grants no validated copy. The group can only share blocks someone holds.
+
+Private forwarding operates independently of the recipient’s strategy.
+Public and private deliveries race. The first body arrival wins, and the
+receiver still has to validate it and its ancestors. An empty group disables
+this path. All-miner membership provides an equal-access control.
+
+### Limits of the network model
+
+Both models assume valid blocks, fixed delays, eager validation and parallel
+body downloads. Neither accounts for bandwidth queues, packet loss, separate
+disconnect and connect costs, or the full peer selection, message scheduling,
+compact reconstruction failures and resource controls of a Bitcoin node.
+Announcements include needed branch headers without a separate round trip.
+A complete peer graph still uses the forwarding rules for competing blocks.
+Private group timings are illustrative. These assumptions constrain any
+inference about Bitcoin network performance or incentives.
+
+## Interpreting the results
+
+Let $R_{r,s}$ denote Bob’s expected number of accepted blocks per supplied
+fork under relay mode $r$ and strategy $s$. Use $H$ for headers, $B$ for
+early downloads, $S$ for switching and $P$ for persistence.
+
+$$
+G_H = R_{H,P} - R_{H,S}, \qquad
+G_B = R_{B,P} - R_{B,S}, \qquad
+\Delta G = G_B - G_H.
+$$
+
+A positive $\Delta G$ means downloads improve the relative payoff of
+persistence. Persistence earns more than switching with downloads only if
+$G_B > 0$. The specific concern that downloads introduce a profitable
+deviation corresponds to $G_H \leq 0 < G_B$. Sample estimates of these
+quantities have uncertainty, especially when very few trials change the gap.
+
+The model conditions on an existing fork, initial cache distribution and
+available relay source. It does not estimate how often such forks occur.
+Network hashpower and difficulty stay fixed. The default reward is one unit
+per accepted block. The optional multiplier changes the value of `B` alone.
+The model omits fee recycling, operating costs and difficulty adjustments.
+These conditional rewards cannot establish revenue per day or general safety.
+
+### Acceptance and unresolved forks
+
+At the discovery horizon, mining stops and the engine drains pending events.
+No extra discovery breaks a tie. Each miner’s active chain then determines
+which blocks count.
+
+- **Accepted.** The block is in the common prefix of every miner’s active
+  chain. Its creator earns one reward, regardless of who extended it.
+- **Stale.** The block is absent from every final active chain.
+- **Unresolved.** The block remains on some final active chains, outside the
+  common prefix. It could still win if mining continued.
+
+These categories partition all blocks except the common parent. Total counts
+include the supplied blocks. `new_accepted_rewards`, `new_stale_blocks` and
+`new_unresolved_blocks` count only random discoveries. `unresolved` records
+any disagreement between final active tips. Include these trials when
+measuring rewards. `rescued` means `B` reached the common prefix.
+`rescue_unresolved` means `B` remains on at least one active branch outside
+that prefix. A fork can remain unresolved even after every miner accepts `B`.
+
+### Displacement, switching and convergence
+
+`first_displacement_ms` measures when Bob first validates a competing tip
+with more work than his strongest known `B` branch, including during
+settlement. Its mean uses displaced trials only. The `displaced` rate uses all
+supplied forks. `lower_work_job_ms` measures time before the discovery cutoff
+that Bob’s workers spend on a parent with less work than his node’s active tip.
+This includes ordinary job delivery lag on the same branch.
+
+`displacement_groups` partitions trials by displacement under headers,
+downloads, both or neither. Strategies within a relay mode agree up to the
+first displacement. Each group records its size and summed differences in
+the incentive to persist, for both total and newly mined rewards. Divide each
+sum by **all supplied forks** to obtain contributions that add to the overall
+effect. The study export is `displacement-groups.csv`.
+
+`cached_hashrate_at_child_pct` records the share of hashpower holding `B`’s
+body when the first height-two child appears. `weighted_switch_ms` measures
+the hashpower-weighted delay from that publication to each miner’s first
+worker job on the child or a descendant. An initially supplied `A2` uses time
+zero. Cache coverage requires a child. Switching time also requires every
+miner to have worked on that branch at least once. Workers can switch away
+again.
+
+`convergence_ms_including_settlement` starts at the beginning of the final
+uninterrupted interval in which all workers mine on the same side of the
+initial fork. Their exact tips may differ. Convergence can occur after the
+discovery cutoff or remain unobserved. For example, all nodes can agree on
+`A2` while Bob’s workers still mine `B`. The case then counts as resolved
+by active tips but has no final worker convergence. The difference between
+`trials` and `convergence_ms_including_settlement.count` counts forks where
+workers are still split after settlement. Check it before comparing finite
+runs with predictions that assume mining continues to a decision.
+
+`network_settled_ms` records the last submission, message, fetch or
+validation event, with a floor at the discovery horizon. `event_queue_drained_ms` also
+includes persistence timeouts and worker job deliveries. `settled_ms` is
+an alias for the latter. Neither measures reorganization latency.
+
+### Value of the original block
+
+The `--block-reward` multiplier $\rho$ applies only to the original `B`
+when it belongs to the final common prefix. Every other block pays one
+unit. Nodes and workers make the same decisions regardless of value.
+This isolates the payoff of a fixed strategy and assumes no fee recycling.
+
+`target_value` and `accepted_value` add $(\rho-1)$ to the target and
+network counts on every successful recovery, under either policy.
+`target_value_difference` computes the paired contrast before aggregation.
+`target_rewards`, `accepted_rewards`, block shares, displacement groups
+and trace selection continue to describe unweighted blocks. Changing
+$\rho$ alone preserves every discovery and trace.
+
+### Marginal share incentive
+
+The baseline share $p$ is the target’s hashpower fraction. Let $D$ be
+the paired change in the target’s reward value and $N$ the paired change
+in total accepted reward value. If the network would have earned $V$ and
+the target $pV$ over a longer period, the new share changes by
+
+$$
+\frac{pV+D}{V+N}-p=\frac{D-pN}{V+N}.
+$$
+
+`marginal_share_incentive` estimates the numerator $M=D-pN$, in reward
+units per supplied fork. Its sign indicates which decision improves
+the share at that baseline. The magnitude is in reward units, distinct
+from the observed change in percentage points across these supplied
+forks. The code computes this difference within every paired trial
+before estimating sampling uncertainty. It applies to all eleven
+contrasts, including early downloads minus headers under plain switching.
+
+When B pays $\rho$ units, its extra value accrues to the target and the
+network. Let $\Delta W$ be the difference in B’s acceptance probability,
+$G$ the block-count gap and $\Delta C$ the change in chain length.
+Then the expected gaps are
+
+$$
+D=G+(\rho-1)\Delta W,\qquad
+M=G-p\Delta C+(1-p)(\rho-1)\Delta W.
+$$
+
+### Reward shares and matched outcomes
+
+The existing `target_reward_share` statistic divides Bob’s accepted block
+count by the network’s accepted block count across all sampled trials. A trial with no accepted rewards adds zero
+to both sums. A zero pooled denominator leaves the share undefined. Shares
+can rise even as absolute rewards fall if the network accepts fewer blocks.
+
+Share intervals use the delta method with the joint covariance of target and
+network rewards across all six paired cases. The engine exports joint moments
+so the study runner can pool batches before calculating ratios and intervals.
+Ratio uncertainty is approximate, especially when few rewards are accepted.
+
+For two-case comparisons, `paired_outcomes` counts convergence in both cases,
+only the positive case, only the negative case, or neither. The signs refer
+to the order of subtraction. `convergence_difference_ms_both` measures
+positive minus negative time among trials that converge in both cases.
+A negative difference means earlier convergence in the positive case. The
+switching-time comparison uses the analogous subset where both cases observe
+a complete switch. Report the matched counts with each result.
+
+Final-tip resolution is tracked separately from branch convergence. Paired
+stale-work differences include both all-trial estimates and estimates limited
+to trials that resolve in both cases.
+
+## Build and run
+
+Build the native CLI using C++20. The engine includes `../xoroshiro128++.h`
+from the repository root. It needs no Bitcoin Core binaries or running nodes.
+
+```sh
+clang++ -O3 -std=c++20 fork_race.cpp -o fork-race
+./fork-race --help
+./fork-race --runs 10000 --seed 1
+```
+
+Run the engine and CLI checks from the same directory.
+
+```sh
+clang++ -O2 -std=c++20 tests/test_fork_race.cpp -o test-fork-race
+./test-fork-race
+python3 tests/test_fork_race_cli.py
+```
+
+### Choosing a trace
+
+The first command saves every comparison and the first trial’s six event
+histories. The second captures up to 100 trials where early downloads changed
+the persistence incentive in either direction.
+
+```sh
+./fork-race --runs 10000 --seed 1 --trace-trials 1 --json > fork-race-results.json
+./fork-race --runs 400000 --seed 1 --trace-differences 100 --json > fork-race-differences.json
+```
+
+The filter selects trials with a nonzero
+`added_persistence_incentive_blocks_vs_headers` comparison for total or newly
+mined rewards. Each selected trial is replayed using its original discovery
+schedule, without drawing additional randomness or counting rewards twice.
+Sampling continues after the capture limit. `trace_selection` reports the
+number of matches, captures and any truncation. Selected examples illustrate
+mechanisms. Use the full sample to estimate expected effects.
+
+Every trace records the master seed, absolute zero-based trial index, derived
+trial seed (`seed`), discoveries, signed reward differences and six event
+histories. To replay trial 123 from master seed 1, retain the scenario and
+pass the **master seed** with the offset.
+
+```sh
+./fork-race --runs 1 --seed 1 --trial-offset 123 --trace-trials 1 --json > fork-race-trial-123.json
+```
+
+Consecutive, non-overlapping offsets split a master seed’s stream into
+batches while preserving the same discoveries. Offset plus runs cannot exceed
+one million. The two trace options are mutually exclusive and require `--json`.
+
+### CLI options
+
+All miner lists use zero-based IDs. Miner 0 always has `B`. Cache settings
+specify additional miners. The CLI uses direct delivery by default. The
+reference experiment uses
+forwarding and a scheduled public child.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--runs N` | `10000` | Independent paired trials |
+| `--seed N` | `1` | Reproducible master seed |
+| `--trial-offset N` | `0` | Skip N trials. Offset plus runs must be at most one million. |
+| `--miners LIST` | `30,35,35` | Positive percentages for 2 to 64 miners, summing to 100 |
+| `--network-model direct\|forwarding` | `direct` | Direct delivery or forwarding through connected peers |
+| `--peer-links PRESET\|EDGES` | `line` | `line`, `ring`, `complete`, or undirected edges such as `0-1,1-2` (forwarding only) |
+| `--stale-source-peers LIST\|all\|none` | `1` | Miners directly connected to the initial non-mining stale source (forwarding only) |
+| `--initial-deficit N` | `0` | `0` for equal work, `1` for public `A2` |
+| `--public-child-ms N` | Unset | Supply A2 after N ms from an equal-work start. N can be zero and must be less than the horizon. |
+| `--first-seen a` or `b` | `b` | Which supplied tip Bob saw first when starting tied |
+| `--tie-policy NAME` | `first-seen` | Bob’s preference at equal work, `first-seen` or `own-block-first` |
+| `--block-reward VALUE` | `1` | Value of the original B if accepted, positive and at most 1,000,000 |
+| `--submit-delay-ms N` | `0` | Delay from worker discovery to node submission for all miners |
+| `--job-switch-ms N` | `0` | Delay from issuing a new mining job until a pool's workers switch to it, for every miner and both policies |
+| `--cached-miners LIST\|none` | `1` | Additional miners with `B` initially validated |
+| `--relay-miners LIST\|all\|none` | `all` | Stale-tip receivers in direct mode, senders and receivers in forwarding mode |
+| `--fetch-miners LIST\|all\|none` | Relay participants | Participants that proactively request advertised stale bodies in blocks mode |
+| `--serve-miners LIST\|all\|none` | Relay participants | Forwarding peers willing to offer stale bodies they already hold |
+| `--skip-equal-work-fetch 0\|1` | `0` | Set to 1 to learn the header without downloading the body on ordinary equal-work announcements. |
+| `--private-miners LIST\|all\|none` | `none` | Either no private relay members or at least two |
+| `--private-propagation-ms N` | `10` | Full-body delivery delay between private group members |
+| `--horizon-seconds N` | `3600` | Duration during which blocks can be discovered |
+| `--propagation-ms N` | `100` | Ordinary delivery delay, per peer hop in forwarding mode |
+| `--stale-header-ms N` | `100` | Stale announcement delay, per peer hop in forwarding mode |
+| `--fetch-ms N` | `1000` | Missing block download delay |
+| `--validation-ms N` | `50` | Validation delay per received block |
+| `--persistence-rule NAME` | `strict` | `strict`, `resolve-tie` or `unlimited` |
+| `--persistence-ms N` | `60000` | Deadline from first displacement, timed rules only |
+| `--max-deficit N` | `1` | Largest work deficit tolerated while persisting |
+| `--trace-trials N` | `0` | Record the first N trials, at most 5 |
+| `--trace-differences N` | `0` | Record the first N trials with a change in the persistence gap, at most 100 |
+| `--json` | Off | Emit machine-readable results |
+
+## JSON output
+
+The CLI uses schema version 2 and version 7 of the `conditional-fork-race`
+model. Check `schema_version`, `model_version` and `model` when importing results.
+`config.persistence_rule` records the rule and `config.persistence_ms` is
+null for `unlimited`. The archived version 5 study used a strict deadline.
+The result includes `seed`, `trial_offset`, `trials`,
+`config`, `cases`, `comparisons`, `reward_joint_moments`,
+`new_reward_joint_moments`, `paired_outcomes`, `displacement_groups` and
+`traces`. The decimal seed string preserves all 64 bits. Sweeps and studies
+check the model and schema versions. Rerun older studies before combining
+their results with this model.
+
+Each case identifies its relay mode and target policy. Metrics distinguish
+Bob’s accepted rewards (`target_rewards` and `target_new_rewards`) from network
+totals (`accepted_rewards` and `new_accepted_rewards`). Mean metrics include
+their sample count, standard error and approximate 95% interval. With fewer
+than two observations, the standard error and interval are null. Convergence
+and switching counts may be smaller than the trial count. Probability
+estimates for events such as rescue or unresolved forks use Wilson intervals.
+
+`comparisons` first calculates each difference within a paired trial, then
+summarizes the differences. It reports persistence minus switching in each
+relay mode, differences between relay modes for each strategy, and changes
+in the persistence advantage relative to headers or ordinary relay. The
+interval comes from the paired differences. `nonzero_reward_trials` and
+`nonzero_new_reward_trials` count nonzero differences in accepted block
+counts. `nonzero_value_trials` and `nonzero_marginal_trials` count nonzero
+differences in reward value and marginal share incentive, respectively.
+
+Each of the four direct paired differences includes `positive_trials`,
+`negative_trials`, `positive_sum` and `negative_sum`. The sums retain their
+sign. The CLI and study runner withhold the paired mean interval below
+30 nonzero trials. This reporting threshold cannot guarantee coverage.
+The study runner also gives a two-sided 95% Clopper–Pearson interval on
+the probability of a nonzero change in independent, unweighted trials.
+A change can have either sign and different magnitudes, so that interval
+alone cannot bound the mean payoff. The pooled block-share ratios use
+their separate delta-method intervals. Exploring deliberately large
+delays can demonstrate the mechanism, with limited applicability to mainnet.
+
+### Trace format
+
+Within each case, blocks have stable numeric IDs and parent IDs. Miner state
+contains header, body and validation arrays indexed by block ID and separate
+active and mining tips. Events record elapsed milliseconds, miner ID, block
+ID and local tips. `mined` records worker discovery. With nonzero submission
+delay, `submitted` records the later arrival at the node. Otherwise the node
+accepts the discovery immediately. Initial knowledge is recorded at time
+zero. At equal timestamps, delivery, validation and pending submissions
+precede mining. Events of the same kind retain insertion order.
+
+For `private_send`, `miner` identifies the sender and `peer_miner` the
+recipient. For `private_arrival` the roles reverse. Duplicate arrivals remain
+visible even when another path delivered a body earlier. Such deliveries can
+extend network settlement time. Trace events describe simulated state
+transitions. They omit wire-level details.

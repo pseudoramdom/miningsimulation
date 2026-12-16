@@ -407,6 +407,21 @@ void TestJobTiming()
     assert(FirstEventTime(jobs, "mining_tip", 0, 4) == 660);
 }
 
+void TestBlockReward()
+{
+    auto config{TestConfig()};
+    config.block_reward = 2.125;
+    for (unsigned miner : {0U, 1U}) {
+        const auto result{Run(config, Relay::BLOCKS, Policy::HONEST, std::vector<Discovery>{{100, miner}})};
+        const auto value{Value(config, result)};
+        assert(result.rewards[0] == (miner == 0 ? 2U : 0U));
+        assert(value.target == (miner == 0 ? 3.125 : 0));
+        assert(value.network == (miner == 0 ? 3.125 : 2));
+    }
+    const auto open{Value(config, Run(config, Relay::OFF, Policy::HONEST, {}))};
+    assert(open.target == 0 && open.network == 0);
+}
+
 void TestEqualWorkPolicies()
 {
     auto config{TestConfig()};
@@ -923,6 +938,7 @@ int main()
     TestJobTiming();
     TestSubmissionDelay();
     TestEqualWorkPolicies();
+    TestBlockReward();
     TestDiscoveryStreams();
     TestForwardingActiveChain();
     TestForwardingCompetingBranches();
